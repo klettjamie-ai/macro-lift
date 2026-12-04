@@ -1071,7 +1071,7 @@ function settingsSheet(){return sheetHd('Settings')+`<div class="card"><h2>Units
  <div class="sm mut" style="margin-top:4px">Change it any time on the Workout tab. It is remembered for next time.</div><button class="btn full" style="margin-top:8px" data-act="cleargear">Reset gear to bodyweight only</button></div>
  <div class="card"><h2>Backup</h2><div class="row"><button class="btn grow" data-act="export">⬇ Export JSON</button><button class="btn grow" data-act="import">⬆ Import JSON</button></div><input type="file" id="importf" accept="application/json,.json" style="display:none">
  <div class="sm mut" style="margin-top:6px">Workouts live only in this browser (localStorage). Export regularly to keep a backup. Old Macro &amp; Lift backups still import; their nutrition data is ignored.</div><button class="btn bad full" style="margin-top:10px" data-act="reset">Erase all data</button></div>
- <div class="sm mut c">${APP_NAME} · v26 · all demo videos included</div>`}
+ <div class="sm mut c">${APP_NAME} · v28 · all demo videos included</div>`}
 
 // ===== Training views
 const fmtDur=ms=>{const m=Math.floor(ms/60000);return m>=60?Math.floor(m/60)+'h '+(m%60)+'m':m+' min'};
