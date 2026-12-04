@@ -1,5 +1,5 @@
 // Home Lift service worker: offline app shell, stale-while-revalidate updates.
-const CACHE='homelift-v38';
+const CACHE='homelift-v39';
 // Exercise demo clips are NOT precached: each one is stored the first time it plays, in its own cache
 // (name kept from the old app so already-watched clips stay cached across updates) so offline replays work without a big install download.
 const CLIP_CACHE='macrolift-clips-v1';
