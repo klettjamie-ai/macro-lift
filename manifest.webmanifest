@@ -1,7 +1,7 @@
 {
-  "name": "Macro & Lift",
-  "short_name": "Macro & Lift",
-  "description": "Macro tracker with adaptive weekly check-ins, plus a workout logger with progression, PRs and volume tracking.",
+  "name": "Home Lift",
+  "short_name": "Home Lift",
+  "description": "Home workout builder: pick a muscle group and the gear you own, get a workout with form videos, then log your sets with progression, PRs and volume tracking.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
@@ -9,7 +9,7 @@
   "orientation": "portrait",
   "background_color": "#0f1115",
   "theme_color": "#0f1115",
-  "categories": ["health", "fitness", "food"],
+  "categories": ["health", "fitness"],
   "icons": [
     {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
     {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
