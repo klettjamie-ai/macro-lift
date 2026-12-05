@@ -851,9 +851,15 @@ const HOWTO_VIDEOS={"barbell-bench-press":["4Y2ZdHCOXok","Jeremy Ethier","How to
 
 // ===== Home gear + workout generator
 // Gear the builder asks about. Bodyweight is always available (floor + wall); a bench also counts as a sturdy chair.
-const HOME_EQ=[['db','Dumbbells','🏋️'],['band','Resistance bands','🎗️'],['kb','Kettlebell','🔔'],['bar','Pull-up bar','🪝'],['bench','Bench','🛋️'],['chair','Sturdy table / chair','🪑'],
+const HOME_EQ=[['db','Dumbbells','🏋️'],['band','Resistance bands','🎗️'],['kb','Kettlebell','🔔'],['bar','Pull-up bar','🪝'],['bench','Flat bench','🛋️'],['adjbench','Adjustable bench','📐'],['chair','Sturdy table / chair','🪑'],
  ['barbell','Barbell & plates','⚖️'],['rack','Squat rack','🏗️'],['dip','Dip bars','🔱'],['rings','Rings / TRX','⭕'],['wheel','Ab wheel','🛞'],['ball','Stability ball','⚽'],['sliders','Sliders / towels','🧻']];
 const HOME_EQ_NAME=Object.fromEntries(HOME_EQ.map(e=>[e[0],e[1]]));
+
+// Incline/decline bench work needs an adjustable bench. Flat-only setups swap these in saved plans (logs are left alone). Incline/decline push-ups use a chair, not a bench, so they stay.
+const FLAT_ALTS={'incline-dumbbell-press':['dumbbell-floor-press','dumbbell-bench-press','band-chest-press'],'incline-barbell-bench-press':['reverse-grip-bench-press','barbell-bench-press','landmine-press'],'incline-dumbbell-fly':['dumbbell-fly','band-chest-fly'],'incline-cable-fly':['low-to-high-cable-fly','cable-crossover'],'incline-machine-press':['machine-chest-press'],'smith-machine-incline-press':['smith-machine-bench-press'],'incline-dumbbell-curl':['dumbbell-curl','hammer-curl'],'incline-hammer-curl':['hammer-curl','dumbbell-curl'],'incline-y-raise':['prone-y-t-w-raise','cable-y-raise'],'incline-skull-crusher':['lying-dumbbell-triceps-extension','skull-crusher'],'decline-dumbbell-press':['dumbbell-bench-press','dumbbell-floor-press'],'decline-barbell-bench-press':['barbell-bench-press','reverse-grip-bench-press'],'decline-dumbbell-fly':['dumbbell-fly'],'decline-sit-up':['sit-up','crunch']};
+function remapInclinedId(id,used){const alts=FLAT_ALTS[id];if(!alts)return id;for(const a of alts)if(!used||!used.has(a))return a;return alts[0]}
+function remapInclinedItems(items){if(!items||!items.length)return;const used=new Set(items.map(i=>i.exId));items.forEach(i=>{if(!FLAT_ALTS[i.exId])return;used.delete(i.exId);i.exId=remapInclinedId(i.exId,used);used.add(i.exId)})}
+function remapInclinedState(s){const tr=s&&s.train;if(tr&&Array.isArray(tr.programs))tr.programs.forEach(p=>(p.days||[]).forEach(d=>remapInclinedItems(d.items)));if(s&&s.home&&s.home.draft&&s.home.draft.items)remapInclinedItems(s.home.draft.items);return s}
 // What each exercise needs: 'a+b' = all of, 'a/b' = either. '' = bodyweight only. '-' = not a home exercise (machines, cables...).
 const HOME_OV=(()=>{const o={};`-|assisted-dip,assisted-pull-up,back-extension,decline-barbell-bench-press,decline-dumbbell-fly,decline-dumbbell-press,dumbbell-leg-curl,ez-bar-curl,ez-bar-preacher-curl,farmer-s-carry,glute-ham-raise,incline-skull-crusher,landmine-squeeze-press,reverse-hyperextension,safety-bar-squat,seal-row,seated-ez-bar-overhead-extension,seated-good-morning,suitcase-carry,trap-bar-deadlift,waiter-s-walk
 ball|stability-ball-crunch,stability-ball-leg-curl
@@ -863,11 +869,14 @@ barbell|barbell-21s,barbell-curl,barbell-floor-press,barbell-glute-bridge,barbel
 barbell+bench|barbell-hip-thrust,barbell-wrist-curl,skull-crusher
 barbell+bench+rack|seated-barbell-overhead-press
 barbell+rack|back-squat,front-squat,pause-squat,rack-pull
-barbell+rack+bench|barbell-bench-press,close-grip-bench-press,incline-barbell-bench-press,jm-press,paused-bench-press,reverse-grip-bench-press
+barbell+rack+bench|barbell-bench-press,close-grip-bench-press,jm-press,paused-bench-press,reverse-grip-bench-press
 barbell+rack+chair|box-squat
-bench|decline-sit-up,dragon-flag
+bench|dragon-flag
+adjbench|decline-sit-up
+barbell+rack+adjbench|incline-barbell-bench-press
 chair|bench-dip,bodyweight-skull-crusher,bodyweight-step-up,box-jump,decline-push-up,deficit-push-up,elevated-pike-push-up,incline-push-up,nordic-curl,single-leg-hip-thrust,table-row,underhand-table-row
-db+bench|chest-supported-dumbbell-row,dumbbell-bench-press,dumbbell-fly,dumbbell-preacher-curl,incline-dumbbell-curl,incline-dumbbell-fly,incline-dumbbell-press,incline-hammer-curl,incline-y-raise,lying-dumbbell-triceps-extension,single-arm-dumbbell-bench-press,spider-curl,tate-press
+db+bench|chest-supported-dumbbell-row,dumbbell-bench-press,dumbbell-fly,dumbbell-preacher-curl,lying-dumbbell-triceps-extension,single-arm-dumbbell-bench-press,spider-curl,tate-press
+db+adjbench|incline-dumbbell-curl,incline-dumbbell-fly,incline-dumbbell-press,incline-hammer-curl,incline-y-raise
 db+chair|bulgarian-split-squat,dumbbell-step-up,lateral-step-up,seated-dumbbell-calf-raise
 db/kb|b-stance-romanian-deadlift,concentration-curl,dumbbell-curl,dumbbell-deadlift,dumbbell-kickback,dumbbell-lateral-lunge,dumbbell-pullover,dumbbell-reverse-lunge,dumbbell-romanian-deadlift,dumbbell-shrug,dumbbell-split-squat,dumbbell-squat,dumbbell-sumo-squat,goblet-squat,hammer-curl,kroc-row,overhead-dumbbell-triceps-extension,single-arm-dumbbell-row,single-arm-overhead-dumbbell-extension,single-leg-dumbbell-calf-raise,single-leg-romanian-deadlift,walking-lunge
 db/kb+chair|dumbbell-hip-thrust
@@ -881,7 +890,7 @@ const HOME_BY_EQ={Bodyweight:'',Band:'band',Kettlebell:'kb',Dumbbell:'db'};
 function homeReq(ex){const o=HOME_OV[ex.id];if(o!==undefined)return o;
  if(ex.custom)return ex.eq==='Barbell'?'barbell':HOME_BY_EQ[ex.eq]!==undefined?HOME_BY_EQ[ex.eq]:ex.eq==='Other'?'':'-';
  const r=HOME_BY_EQ[ex.eq];return r===undefined?'-':r}
-function homeFits(ex,own){const rq=homeReq(ex);if(rq==='-')return false;const o=new Set(own||[]);if(o.has('bench'))o.add('chair');
+function homeFits(ex,own){const rq=homeReq(ex);if(rq==='-')return false;const o=new Set(own||[]);if(o.has('adjbench'))o.add('bench');if(o.has('bench'))o.add('chair');
  return rq.split('+').filter(Boolean).every(t=>t.split('/').some(a=>o.has(a)))}
 function homeNeeds(ex){const rq=homeReq(ex);if(rq==='-')return'';if(!rq)return'Bodyweight';return rq.split('+').map(t=>t.split('/').map(a=>HOME_EQ_NAME[a]||a).join(' or ')).join(' + ')}
 // Builder muscle groups (internal muscle names) and quick presets
@@ -980,6 +989,7 @@ function migrate(s){const d=defState();const o=Object.assign(d,s,{train:Object.a
  const oldDial=[5,7.5,10,12.5,15,17.5,20,22.5,25,30,35,40,45,50,52.5];
  const cur=String(o.dbs.custom||'').split(/[,;\s]+/).map(Number).filter(x=>x>0).sort((a,b)=>a-b);
  if(o.dbs.kind==='custom'&&cur.length===oldDial.length&&cur.every((x,i)=>Math.abs(x-oldDial[i])<0.01)){o.dbs.kind='selecttech552';o.dbs.custom=''}
+ if(typeof remapInclinedState==='function')remapInclinedState(o);
  return o}
 function load(){try{const s=JSON.parse(localStorage.getItem(LS_KEY));if(s&&s.v)return migrate(s)}catch(e){}return defState()}
 let S=load();
@@ -1148,7 +1158,7 @@ function settingsSheet(){const L=S.lifter||defLifter();const wDisp=L.weightKg!=n
  <div class="sm mut" style="margin-top:4px">Change it any time on the Workout tab. It is remembered for next time.</div><button class="btn full" style="margin-top:8px" data-act="cleargear">Reset gear to bodyweight only</button></div>
  <div class="card"><h2>Backup</h2><div class="row"><button class="btn grow" data-act="export">⬇ Export JSON</button><button class="btn grow" data-act="import">⬆ Import JSON</button></div><input type="file" id="importf" accept="application/json,.json" style="display:none">
  <div class="sm mut" style="margin-top:6px">Workouts live only in this browser (localStorage). Export regularly to keep a backup. Old Macro &amp; Lift backups still import; their nutrition data is ignored.</div><button class="btn bad full" style="margin-top:10px" data-act="reset">Erase all data</button></div>
- <div class="sm mut c">${APP_NAME} · v48 · all demo videos included</div>`}
+ <div class="sm mut c">${APP_NAME} · v49 · all demo videos included</div>`}
 
 // ===== Training views
 const fmtDur=ms=>{const m=Math.floor(ms/60000);return m>=60?Math.floor(m/60)+'h '+(m%60)+'m':m+' min'};
@@ -1294,11 +1304,11 @@ const ytEmbed=id=>`https://www.youtube-nocookie.com/embed/${id}?playsinline=1&re
 // Suggested programs: [exerciseId, sets, repMin, repMax, rest seconds]
 const SG=(id,sets,a,b,rest)=>({exId:id,sets,repMin:a,repMax:b,rest});
 const SUGGESTED=[
- {id:'sg-home-db',name:'Home Dumbbell & Bench',level:'Beginner–Intermediate',freq:'3 days/week',equip:'Adjustable dumbbells + bench',home:true,
-  desc:'Everything is done with a pair of adjustable dumbbells, a flat/incline bench and the floor. Push, Legs and Pull on alternate days (e.g. Mon/Wed/Fri).',days:[
-  {name:'Home: Push',focus:'Chest · shoulders · triceps',items:[SG('dumbbell-bench-press',4,8,12,120),SG('seated-dumbbell-shoulder-press',3,8,12,90),SG('incline-dumbbell-press',3,10,12,90),SG('dumbbell-lateral-raise',3,12,15,60),SG('overhead-dumbbell-triceps-extension',3,10,15,60)]},
+ {id:'sg-home-db',name:'Home Dumbbell & Bench',level:'Beginner–Intermediate',freq:'3 days/week',equip:'Adjustable dumbbells + a flat bench',home:true,
+  desc:'Everything is done with a pair of adjustable dumbbells, a flat bench and the floor. Push, Legs and Pull on alternate days (e.g. Mon/Wed/Fri).',days:[
+  {name:'Home: Push',focus:'Chest · shoulders · triceps',items:[SG('dumbbell-bench-press',4,8,12,120),SG('seated-dumbbell-shoulder-press',3,8,12,90),SG('dumbbell-floor-press',3,10,12,90),SG('dumbbell-lateral-raise',3,12,15,60),SG('overhead-dumbbell-triceps-extension',3,10,15,60)]},
   {name:'Home: Legs',focus:'Quads · glutes · hamstrings · core',items:[SG('goblet-squat',4,8,12,120),SG('dumbbell-romanian-deadlift',3,8,12,120),SG('bulgarian-split-squat',3,8,12,90),SG('glute-bridge',3,12,15,60),SG('single-leg-dumbbell-calf-raise',3,10,15,60),SG('dead-bug',2,8,12,45)]},
-  {name:'Home: Pull',focus:'Back · rear delts · biceps',items:[SG('single-arm-dumbbell-row',4,8,12,90),SG('chest-supported-dumbbell-row',3,10,12,90),SG('dumbbell-rear-delt-fly',3,12,15,60),SG('incline-dumbbell-curl',3,10,12,60),SG('hammer-curl',2,10,12,60)]}]},
+  {name:'Home: Pull',focus:'Back · rear delts · biceps',items:[SG('single-arm-dumbbell-row',4,8,12,90),SG('chest-supported-dumbbell-row',3,10,12,90),SG('dumbbell-rear-delt-fly',3,12,15,60),SG('dumbbell-curl',3,10,12,60),SG('hammer-curl',2,10,12,60)]}]},
  {id:'sg-bw-band',name:'Bodyweight & Bands',level:'Beginner–Intermediate',freq:'3 days/week',equip:'Resistance bands + a sturdy chair',home:true,
   desc:'No weights needed: just your bodyweight, a set of resistance bands and a chair or bench. Alternate Day A and Day B on three non-consecutive days.',days:[
   {name:'Bands: Day A',focus:'Full body',items:[SG('push-up',3,8,15,90),SG('band-row',3,12,15,60),SG('band-overhead-press',3,10,15,60),SG('cossack-squat',3,6,10,90),SG('single-leg-glute-bridge',3,10,15,60),SG('side-plank-seconds',2,20,45,45)]},
@@ -1503,7 +1513,7 @@ document.addEventListener('change',ev=>{if(ev.target.id==='importf'){const f=ev.
  if(ev.target.tagName==='SELECT')onInput(ev);
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener&&matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
-window.MT={get S(){return S},set S(v){S=v},MUSCLES,EQUIP,CLIPS,APPROX,clipUrl,save,render,suggestNext,warmups,SUGGESTED,HOWTO,HOWTO_VIDEOS,howtoFor,sugById,dayMinutes,e1rm,weeklyMuscleSets,EXERCISES,U,dkey,addDays,today,HOME_EQ,GROUPS,PRESETS,homeFits,homeReq,homeCount,genWorkout,prescribe,famOf,migrate,exById};
+window.MT={get S(){return S},set S(v){S=v},MUSCLES,EQUIP,CLIPS,APPROX,clipUrl,save,render,suggestNext,warmups,SUGGESTED,HOWTO,HOWTO_VIDEOS,howtoFor,sugById,dayMinutes,e1rm,weeklyMuscleSets,EXERCISES,U,dkey,addDays,today,HOME_EQ,GROUPS,PRESETS,homeFits,homeReq,homeCount,FLAT_ALTS,remapInclinedState,genWorkout,prescribe,famOf,migrate,exById};
 render();
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
  const had=!!navigator.serviceWorker.controller;let reloaded=false;
