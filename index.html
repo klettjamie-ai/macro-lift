@@ -79,8 +79,22 @@ table.sets input,table.sets select{padding:7px 2px;text-align:center;border-radi
 table.sets select{appearance:none;-webkit-appearance:none;text-align-last:center}
 table.sets tr.done td{background:rgba(22,163,74,.12)}
 table.sets tr.warm td:first-child{color:var(--warn);font-weight:700}
-.chk{width:34px;height:34px;border-radius:9px;border:1px solid var(--bd);background:var(--card2);cursor:pointer;font-weight:800}
-tr.done .chk{background:var(--ok);color:#fff;border-color:var(--ok)}
+.setlist{display:flex;flex-direction:column;gap:8px;margin:8px 0 2px}
+.setrow{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--bd);border-radius:12px;background:var(--card2)}
+.setrow.done{background:rgba(22,163,74,.14);border-color:rgba(22,163,74,.4)}
+.setrow.warm .setlbl{color:var(--warn)}
+.setmeta{min-width:68px}
+.setlbl{font-weight:800;font-size:14px;letter-spacing:-.01em}
+.setfields{flex:1;display:grid;grid-template-columns:1fr 1fr 52px;gap:6px;min-width:0}
+.setfields label>span{display:block;font-size:10px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
+.setfields input,.setfields select{padding:10px 4px;text-align:center;border-radius:9px}
+.setfields select{appearance:none;-webkit-appearance:none;text-align-last:center}
+.chk{width:52px;height:52px;flex:none;border-radius:16px;border:2px solid var(--bd);background:var(--card);cursor:pointer;font-weight:800;font-size:22px;line-height:1;color:var(--mut)}
+.setrow.done .chk{background:var(--ok);color:#fff;border-color:var(--ok)}
+.card.exdone{border-color:rgba(22,163,74,.55)}
+.setprog{display:inline-block;margin-left:8px;font-size:12px;font-weight:700;color:var(--mut);vertical-align:middle}
+.setprog.ok{color:var(--ok)}
+.pill.done{background:rgba(22,163,74,.18);color:var(--ok)}
 .sugg{background:var(--ac2);border-radius:10px;padding:8px 10px;font-size:13px;margin:6px 0 8px}
 .sugg b{color:var(--ac)}
 #restbar{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));z-index:30;display:none;justify-content:center}
@@ -1092,23 +1106,24 @@ function vWorkout(){const A=S.train.active;if(A)return vLive(A);
  h+=`<div class="grid4" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px"><div class="stat"><b>${n}</b><span>workouts this week</span></div><div class="stat"><b>${S.train.sessions.length}</b><span>total workouts</span></div><div class="stat"><b>${ss.reduce((a,s)=>a+(s.prs||[]).length,0)}</b><span>PRs set</span></div></div>`;
  if(ss[0]){const s=ss[0];h+=`<div class="card"><h2>Last workout<span class="sp"></span><span class="sm mut">${fmtDay(dkey(s.start))}</span></h2><div class="b">${esc(s.name)}</div><div class="sm mut">${s.exs.map(e=>esc(exById(e.exId).name)+' '+exSummary(e)).join('<br>')}</div></div>`}
  return h}
-function vLive(A){let h=`<div class="card"><div class="row"><div class="grow"><div class="b" style="font-size:17px">${esc(A.name)}</div><div class="sm mut">⏱ <span id="elapsed">${fmtDur(Date.now()-A.start)}</span> · ${A.exs.reduce((a,e)=>a+e.sets.filter(s=>s.done&&!s.warm).length,0)} sets done</div></div>
+function vLive(A){const doneW=A.exs.reduce((a,e)=>a+e.sets.filter(s=>s.done&&!s.warm).length,0),totW=A.exs.reduce((a,e)=>a+e.sets.filter(s=>!s.warm).length,0);
+ let h=`<div class="card"><div class="row"><div class="grow"><div class="b" style="font-size:17px">${esc(A.name)}</div><div class="sm mut">⏱ <span id="elapsed">${fmtDur(Date.now()-A.start)}</span> · ${doneW}/${totW} sets done</div></div>
  <button class="btn sm bad" data-act="discard">Discard</button><button class="btn sm ok" data-act="finish">Finish</button></div></div>`;
  A.exs.forEach((e,ei)=>{const ex=exById(e.exId);const sg=suggestNext(e.exId,e.repMin,e.repMax,e.nSets);const H=exHistory(e.exId);const prev=H.length?workSets(H[H.length-1],e.exId):[];
-  let wi=0;
-  h+=`<div class="card"><h2><span class="grow">${esc(ex.name)}</span><button class="link sm" data-act="howto" data-v="${e.exId}">▶ How to</button><button class="link sm" data-act="warmups" data-e="${ei}">🔥 Warm-ups</button><button class="link bad" data-act="rmex" data-e="${ei}" aria-label="Remove">✕</button></h2>
+  let wi=0;const work=e.sets.filter(s=>!s.warm),dn=work.filter(s=>s.done).length,all=work.length>0&&dn===work.length;
+  h+=`<div class="card${all?' exdone':''}"><h2><span class="grow">${esc(ex.name)}${work.length?`<span class="setprog${all?' ok':''}">${all?'Complete · ':''}${dn}/${work.length} sets</span>`:''}</span><button class="link sm" data-act="howto" data-v="${e.exId}">▶ How to</button><button class="link sm" data-act="warmups" data-e="${ei}">🔥 Warm-ups</button><button class="link bad" data-act="rmex" data-e="${ei}" aria-label="Remove">✕</button></h2>
   <div class="sm mut" style="margin-top:-6px">${ex.m} · ${ex.eq} · target ${e.repMin}–${e.repMax} ${isTimed(ex)?'sec':'reps'} · rest ${Math.round(e.rest/60*10)/10} min</div>
   <div class="sugg">${sg.w!=null?`Suggested: <b>${dispW(sg.w)} ${wu()} × ${sg.reps}</b> · `:'<b>Suggested:</b> '}${esc(sg.text)}</div>${ex.eq==='Bodyweight'||ex.eq==='Band'?'<div class="sm mut" style="margin:-2px 0 6px">Bodyweight/band move: leave the weight at 0 (or log any extra load) and chase more reps or a harder variation.</div>':''}
-  <table class="sets"><colgroup><col style="width:30px"><col style="width:66px"><col><col><col style="width:54px"><col style="width:42px"></colgroup><tr><th>Set</th><th>Previous</th><th>${wu()}</th><th>${isTimed(ex)?'Sec':'Reps'}</th><th>RIR</th><th></th></tr>`+
-  e.sets.map((s,si)=>{const p=s.warm?null:prev[wi];const lbl=s.warm?'W':String(++wi);
+  <div class="setlist">`+
+  e.sets.map((s,si)=>{const p=s.warm?null:prev[wi];const lbl=s.warm?'Warm-up':('Set '+(++wi));
    const phW=s.warm?'':(sg.w!=null?dispW(sg.w):'');const phR=s.warm?'':sg.reps;
-   return`<tr class="${s.done?'done':''} ${s.warm?'warm':''}"><td>${lbl}</td><td class="sm mut">${p?dispW(p.w||0)+'×'+p.r:'—'}</td>
-   <td><input type="number" inputmode="decimal" step="any" data-in="set" data-e="${ei}" data-s="${si}" data-k="w" value="${s.w!=null?dispW(s.w):''}" placeholder="${phW}"></td>
-   <td><input type="number" inputmode="numeric" data-in="set" data-e="${ei}" data-s="${si}" data-k="r" value="${s.r!=null?s.r:''}" placeholder="${phR}"></td>
-   <td><select data-in="set" data-e="${ei}" data-s="${si}" data-k="rir"><option value="">–</option>${[0,1,2,3,4,5].map(v=>`<option value="${v}" ${String(s.rir)===String(v)?'selected':''}>${v}${v===5?'+':''}</option>`).join('')}</select></td>
-   <td><button class="chk" data-act="setdone" data-e="${ei}" data-s="${si}" aria-label="Complete set">✓</button></td></tr>`}).join('')+
-  `</table><div class="row" style="margin-top:6px"><button class="link" data-act="addset" data-e="${ei}">＋ Add set</button><span class="grow"></span>${e.sets.length?`<button class="link sm mut" data-act="rmset" data-e="${ei}">− Remove last</button>`:''}</div></div>`});
- h+=`<button class="btn full" data-act="addex" style="margin-bottom:12px">＋ Add exercise</button><div class="sm mut c">RIR = reps in reserve (0 = failure). Tap ✓ to log a set and start the rest timer; empty fields use the suggestion.</div>`;
+   return`<div class="setrow${s.done?' done':''}${s.warm?' warm':''}"><div class="setmeta"><div class="setlbl">${lbl}</div><div class="sm mut">${p?dispW(p.w||0)+'×'+p.r:'—'}</div></div>
+   <div class="setfields"><label><span>${wu()}</span><input type="number" inputmode="decimal" step="any" data-in="set" data-e="${ei}" data-s="${si}" data-k="w" value="${s.w!=null?dispW(s.w):''}" placeholder="${phW}" aria-label="${lbl} ${wu()}"></label>
+   <label><span>${isTimed(ex)?'Sec':'Reps'}</span><input type="number" inputmode="numeric" data-in="set" data-e="${ei}" data-s="${si}" data-k="r" value="${s.r!=null?s.r:''}" placeholder="${phR}" aria-label="${lbl} ${isTimed(ex)?'seconds':'reps'}"></label>
+   <label><span>RIR</span><select data-in="set" data-e="${ei}" data-s="${si}" data-k="rir" aria-label="${lbl} RIR"><option value="">–</option>${[0,1,2,3,4,5].map(v=>`<option value="${v}" ${String(s.rir)===String(v)?'selected':''}>${v}${v===5?'+':''}</option>`).join('')}</select></label></div>
+   <button class="chk" data-act="setdone" data-e="${ei}" data-s="${si}" aria-pressed="${s.done?'true':'false'}" aria-label="${s.done?'Undo '+lbl:'Mark '+lbl+' done'}">${s.done?'✓':''}</button></div>`}).join('')+
+  `</div><div class="row" style="margin-top:6px"><button class="link" data-act="addset" data-e="${ei}">＋ Add set</button><span class="grow"></span>${e.sets.length?`<button class="link sm mut" data-act="rmset" data-e="${ei}">− Remove last</button>`:''}</div></div>`});
+ h+=`<button class="btn full" data-act="addex" style="margin-bottom:12px">＋ Add exercise</button><div class="sm mut c">RIR = reps in reserve (0 = failure). Tap the check to log a set and start the rest timer; empty fields use the suggestion. Tap again to undo.</div>`;
  return h}
 function newSessionFrom(name,items,progId,dayIdx){
  const A={id:uid(),start:Date.now(),name,progId:progId||null,dayIdx:dayIdx==null?null:dayIdx,exs:[]};
@@ -1351,9 +1366,10 @@ const ACTIONS={
  finish:()=>{const A=S.train.active;const n=A.exs.reduce((a,e)=>a+e.sets.filter(s=>s.done).length,0);if(!n){if(confirm('No completed sets. Discard workout?')){S.train.active=null;save();render()}return}
   const und=A.exs.reduce((a,e)=>a+e.sets.filter(s=>!s.done).length,0);if(und&&!confirm(und+' set(s) not checked off will be dropped. Finish?'))return;const s=finishSession();render();openSheet(summarySheet(s))},
  setdone:el=>{const e=S.train.active.exs[+el.dataset.e],s=e.sets[+el.dataset.s];
-  if(s.done){s.done=false;save();render();return}
+  const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(x){}};
+  if(s.done){s.done=false;save();render();buzz(10);return}
   const sg=suggestNext(e.exId,e.repMin,e.repMax,e.nSets);if(s.r==null&&!s.warm)s.r=sg.reps;if(s.w==null)s.w=s.warm?0:(sg.w!=null?sg.w:0);
-  if(!(s.r>0))return toast('Enter reps first');s.done=true;save();render();startRest(s.warm?60:e.rest)},
+  if(!(s.r>0))return toast('Enter reps first');s.done=true;save();render();buzz(16);startRest(s.warm?60:e.rest)},
  addset:el=>{const e=S.train.active.exs[+el.dataset.e];const last=e.sets.filter(s=>!s.warm).pop();e.sets.push({w:last?last.w:null,r:null,rir:'',warm:false,done:false});save();render()},
  rmset:el=>{S.train.active.exs[+el.dataset.e].sets.pop();save();render()},
  rmex:el=>{if(!confirm('Remove this exercise from the workout?'))return;S.train.active.exs.splice(+el.dataset.e,1);save();render()},
