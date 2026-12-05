@@ -1,9 +1,9 @@
 // Home Lift service worker: offline app shell, stale-while-revalidate updates.
-const CACHE='homelift-v45';
+const CACHE='homelift-v46';
 // Exercise demo clips are NOT precached: each one is stored the first time it plays, in its own cache
 // (name kept from the old app so already-watched clips stay cached across updates) so offline replays work without a big install download.
 const CLIP_CACHE='macrolift-clips-v1';
-const SHELL=['./','index.html','manifest-v42.webmanifest','icons/hl-icon-192-v42.png','icons/hl-icon-512-v42.png','icons/hl-apple-touch-180-v42.png','icons/hl-favicon-32-v42.png','apple-touch-icon.png','apple-touch-icon-precomposed.png'];
+const SHELL=['./','index.html','manifest-v46.webmanifest','icons/hl-icon-192-v42.png','icons/hl-icon-512-v42.png','icons/hl-apple-touch-180-v42.png','icons/hl-favicon-32-v42.png','apple-touch-icon.png','apple-touch-icon-precomposed.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE&&k!==CLIP_CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 // Serve a cached full clip, honouring Range requests (Safari/iOS always sends them for <video>).
