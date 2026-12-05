@@ -969,14 +969,18 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function defHome(){return{muscles:[],equip:[],mins:30,goal:'muscle',draft:null}}
 function defLifter(){return{age:null,sex:'',weightKg:null,exp:''}}
 function defDbs(){return{kind:'selecttech552',custom:''}}
-const SELECTTECH_LB=[5,7.5,10,12.5,15,17.5,20,22.5,25,30,35,40,45,50,52.5];
+const SELECTTECH_LB=[5,7.5,10,12.5,15,17.5,20,22.5,25,30,35,40,45,50,52.5,55];
 function defState(){return{v:2,units:'lb',theme:'dark',home:defHome(),lifter:defLifter(),lifterHint:false,dbs:defDbs(),train:{custom:[],programs:[],activeProg:null,sessions:[],active:null,rest:null}}}
 function hasLifter(){const L=S.lifter||{};return L.age>0&&(L.sex==='male'||L.sex==='female')&&L.weightKg>0}
 // Fill defaults and retire the old nutrition/weight tracking data (workouts, programs, units and theme are kept).
 function migrate(s){const d=defState();const o=Object.assign(d,s,{train:Object.assign(d.train,s.train||{}),home:Object.assign(defHome(),s.home||{})});
  const old={};let any=false;NUTR_KEYS.forEach(k=>{if(k in o){old[k]=o[k];any=true;delete o[k]}});
  if(any){try{if(localStorage.getItem(LEGACY_KEY)==null)localStorage.setItem(LEGACY_KEY,JSON.stringify(old))}catch(e){}}
- o.v=2;if(!Array.isArray(o.home.equip))o.home.equip=[];if(!Array.isArray(o.home.muscles))o.home.muscles=[];o.lifter=Object.assign(defLifter(),o.lifter||{});o.lifterHint=!!o.lifterHint;o.dbs=Object.assign(defDbs(),o.dbs||{});if(!['selecttech552','step5','custom'].includes(o.dbs.kind))o.dbs.kind='selecttech552';return o}
+ o.v=2;if(!Array.isArray(o.home.equip))o.home.equip=[];if(!Array.isArray(o.home.muscles))o.home.muscles=[];o.lifter=Object.assign(defLifter(),o.lifter||{});o.lifterHint=!!o.lifterHint;o.dbs=Object.assign(defDbs(),o.dbs||{});if(!['selecttech552','step5','custom'].includes(o.dbs.kind))o.dbs.kind='selecttech552';
+ const oldDial=[5,7.5,10,12.5,15,17.5,20,22.5,25,30,35,40,45,50,52.5];
+ const cur=String(o.dbs.custom||'').split(/[,;\s]+/).map(Number).filter(x=>x>0).sort((a,b)=>a-b);
+ if(o.dbs.kind==='custom'&&cur.length===oldDial.length&&cur.every((x,i)=>Math.abs(x-oldDial[i])<0.01)){o.dbs.kind='selecttech552';o.dbs.custom=''}
+ return o}
 function load(){try{const s=JSON.parse(localStorage.getItem(LS_KEY));if(s&&s.v)return migrate(s)}catch(e){}return defState()}
 let S=load();
 function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){toast('Could not save: storage full?')}}
@@ -1135,8 +1139,8 @@ function settingsSheet(){const L=S.lifter||defLifter();const wDisp=L.weightKg!=n
  <div class="seg">${[['','—'],['beginner','Beginner'],['intermediate','Intermediate'],['advanced','Advanced']].map(([v,l])=>`<button data-act="lifterexp" data-v="${v}" class="${(L.exp||'')===v?'on':''}">${l}</button>`).join('')}</div>
  </div>
   <div class="card"><h2>My dumbbells</h2><div class="sm mut" style="margin:-4px 0 8px">Suggestions snap down to a weight you actually have.</div>
- ${[['selecttech552','Bowflex SelectTech 552','5, 7.5, 10, 12.5, 15, 17.5, 20, 22.5, 25, 30, 35, 40, 45, 50 and 52.5 lb'],['step5','5 lb steps','5, 10, 15, 20… with no cap'],['custom','Custom list','Type the weights you own']].map(([v,t,d])=>`<button class="opt${(S.dbs||defDbs()).kind===v?' on':''}" data-act="dbskind" data-v="${v}"><b>${t}</b><small>${d}</small></button>`).join('')}
- ${(S.dbs||defDbs()).kind==='custom'?`<label class="f" style="margin-top:8px"><span>Weights in ${wu()}, comma-separated</span><input type="text" data-in="dbscustom" value="${esc(dbCustomDisplay())}" placeholder="${isLb()?'5, 10, 12.5, 20, 25':'2, 4, 6, 8, 10'}"></label>`:(S.dbs&&S.dbs.kind==='step5'?'<div class="sm mut">Increments of 5 lb (or 2 kg when you use kilograms).</div>':'<div class="sm mut">Dials: 5, 7.5, 10, 12.5, 15, 17.5, 20, 22.5, 25, 30, 35, 40, 45, 50, 52.5 lb</div>')}
+ ${[['selecttech552','Bowflex SelectTech 552','5, 7.5, 10, 12.5, 15, 17.5, 20, 22.5, 25, 30, 35, 40, 45, 50, 52.5 and 55 lb'],['step5','5 lb steps','5, 10, 15, 20… with no cap'],['custom','Custom list','Type the weights you own']].map(([v,t,d])=>`<button class="opt${(S.dbs||defDbs()).kind===v?' on':''}" data-act="dbskind" data-v="${v}"><b>${t}</b><small>${d}</small></button>`).join('')}
+ ${(S.dbs||defDbs()).kind==='custom'?`<label class="f" style="margin-top:8px"><span>Weights in ${wu()}, comma-separated</span><input type="text" data-in="dbscustom" value="${esc(dbCustomDisplay())}" placeholder="${isLb()?'5, 10, 12.5, 20, 25':'2, 4, 6, 8, 10'}"></label>`:(S.dbs&&S.dbs.kind==='step5'?'<div class="sm mut">Increments of 5 lb (or 2 kg when you use kilograms).</div>':'<div class="sm mut">Dials: 5, 7.5, 10, 12.5, 15, 17.5, 20, 22.5, 25, 30, 35, 40, 45, 50, 52.5, 55 lb</div>')}
  </div>
 <div class="card"><h2>Units</h2><div class="seg"><button data-act="units" data-v="lb" class="${isLb()?'on':''}">lb</button><button data-act="units" data-v="kg" class="${!isLb()?'on':''}">kg</button></div>
  <h2 style="margin-top:14px">Appearance</h2><div class="seg">${['dark','light'].map(t=>`<button data-act="theme" data-v="${t}" class="${S.theme===t?'on':''}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div></div>
@@ -1144,7 +1148,7 @@ function settingsSheet(){const L=S.lifter||defLifter();const wDisp=L.weightKg!=n
  <div class="sm mut" style="margin-top:4px">Change it any time on the Workout tab. It is remembered for next time.</div><button class="btn full" style="margin-top:8px" data-act="cleargear">Reset gear to bodyweight only</button></div>
  <div class="card"><h2>Backup</h2><div class="row"><button class="btn grow" data-act="export">⬇ Export JSON</button><button class="btn grow" data-act="import">⬆ Import JSON</button></div><input type="file" id="importf" accept="application/json,.json" style="display:none">
  <div class="sm mut" style="margin-top:6px">Workouts live only in this browser (localStorage). Export regularly to keep a backup. Old Macro &amp; Lift backups still import; their nutrition data is ignored.</div><button class="btn bad full" style="margin-top:10px" data-act="reset">Erase all data</button></div>
- <div class="sm mut c">${APP_NAME} · v47 · all demo videos included</div>`}
+ <div class="sm mut c">${APP_NAME} · v48 · all demo videos included</div>`}
 
 // ===== Training views
 const fmtDur=ms=>{const m=Math.floor(ms/60000);return m>=60?Math.floor(m/60)+'h '+(m%60)+'m':m+' min'};
