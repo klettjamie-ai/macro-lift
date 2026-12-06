@@ -105,6 +105,13 @@ table.sets tr.warm td:first-child{color:var(--warn);font-weight:700}
 #restbar .t{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;min-width:62px}
 #restbar .pb{flex:1;height:6px;background:rgba(127,127,127,.35);border-radius:4px;overflow:hidden}
 #restbar .pb i{display:block;height:100%;background:var(--ac)}
+#restbar.hold button[data-act='rest+']{display:none}
+.savedtick{margin-left:auto;font-size:12px;font-weight:700;color:var(--mut);opacity:0;transition:opacity .3s}.savedtick.on{opacity:1}
+.holdbtn{white-space:nowrap;padding:8px 10px}
+.stretchrow .setfields{grid-template-columns:1fr}
+.savedact{display:flex;gap:14px;margin-top:2px}
+.dataline{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--bd);font-size:13px}
+.dataline:first-of-type{border-top:0}
 #restbar button{border:0;border-radius:8px;padding:6px 9px;font-weight:700;background:rgba(127,127,127,.3);color:inherit;cursor:pointer}
 .vol .vr{display:grid;grid-template-columns:90px 1fr 34px;align-items:center;gap:8px;margin:6px 0;font-size:13px}
 .vol .track{position:relative;height:12px;background:var(--card2);border-radius:6px;overflow:hidden}
@@ -137,15 +144,114 @@ hr{border:0;border-top:1px solid var(--bd);margin:12px 0}
 </head>
 <body>
 <header id="hdr" style="display:none">
-  <h1 id="ttl">Home Lift</h1>
+  <h1 id="ttl">Home Lift</h1><span id="savedtick" class="savedtick" aria-live="polite"></span>
   <button class="iconbtn" data-act="settings" title="Settings" aria-label="Settings">⚙︎</button>
 </header>
 <main id="app"></main>
-<div id="restbar"><div class="in"><span>⏱</span><span class="t" id="restt">0:00</span><div class="pb"><i id="restp"></i></div><button data-act="rest+" data-v="-15">−15</button><button data-act="rest+" data-v="15">+15</button><button data-act="restskip">Skip</button></div></div>
+<div id="restbar"><div class="in"><span id="restic">⏱</span><span class="t" id="restt">0:00</span><div class="pb"><i id="restp"></i></div><button data-act="rest+" data-v="-15">−15</button><button data-act="rest+" data-v="15">+15</button><button data-act="restskip" id="restskipb">Skip</button></div></div>
 <nav class="bottom" id="nav" style="display:none"></nav>
 <div id="sheets"></div>
 <script>
 "use strict";
+// ===== Stretching library: timed holds, no weights. Data is appended to the exercise, how-to and gear tables.
+const STRETCH_EX=`Standing Hamstring Stretch|Stretch Legs|Stretch|s
+Seated Forward Fold|Stretch Legs|Stretch|s
+Lying Hamstring Stretch (Towel)|Stretch Legs|Stretch|s
+Standing Quad Stretch|Stretch Legs|Stretch|s
+Couch Stretch (Wall)|Stretch Legs|Stretch|s
+Half-Kneeling Hip Flexor Stretch|Stretch Legs|Stretch|s
+Chair Hip Flexor Stretch|Stretch Legs|Stretch|s
+Pigeon Pose|Stretch Legs|Stretch|s
+Lying Figure-4 Stretch|Stretch Legs|Stretch|s
+Seated Figure-4 Stretch (Chair)|Stretch Legs|Stretch|s
+Knee-to-Chest Stretch|Stretch Legs|Stretch|s
+Wall Calf Stretch|Stretch Legs|Stretch|s
+Soleus Wall Stretch|Stretch Legs|Stretch|s
+Downward Dog|Stretch Legs|Stretch|s
+Butterfly Stretch|Stretch Legs|Stretch|s
+Seated Straddle Stretch|Stretch Legs|Stretch|s
+Side Lunge Stretch|Stretch Legs|Stretch|s
+Standing IT Band Stretch|Stretch Legs|Stretch|s
+Supine Twist|Stretch Legs|Stretch|s
+Deep Squat Hold|Stretch Legs|Stretch|s
+Standing Leg Swings|Stretch Legs|Stretch|d
+Ankle Circles|Stretch Legs|Stretch|d
+World's Greatest Stretch|Stretch Legs|Stretch|d
+Overhead Triceps Stretch|Stretch Arms|Stretch|s
+Cross-Body Shoulder Stretch|Stretch Arms|Stretch|s
+Doorway Chest Stretch|Stretch Arms|Stretch|s
+Wall Chest Stretch (One Arm)|Stretch Arms|Stretch|s
+Clasped-Hands Chest Opener|Stretch Arms|Stretch|s
+Wall Biceps Stretch|Stretch Arms|Stretch|s
+Wrist Flexor Stretch|Stretch Arms|Stretch|s
+Wrist Extensor Stretch|Stretch Arms|Stretch|s
+Prayer Stretch|Stretch Arms|Stretch|s
+Reverse Prayer Stretch|Stretch Arms|Stretch|s
+Quadruped Wrist Stretch|Stretch Arms|Stretch|d
+Sleeper Shoulder Stretch|Stretch Arms|Stretch|s
+Thread-the-Needle Stretch|Stretch Arms|Stretch|s
+Child's Pose with Reach|Stretch Arms|Stretch|s
+Kneeling Bench Lat Stretch|Stretch Arms|Stretch|s
+Upper Trap Stretch|Stretch Arms|Stretch|s
+Arm Circles|Stretch Arms|Stretch|d
+Wall Angels|Stretch Arms|Stretch|d
+Band Shoulder Pass-Through|Stretch Arms|Stretch|d
+Wrist Circles|Stretch Arms|Stretch|d
+Finger Extension Stretch|Stretch Arms|Stretch|s`;
+const STRETCH_HOWTO=`standing-hamstring-stretch|Hamstrings|Put one heel on a low step or the floor in front of you, toes up, leg straight but not locked.^Hinge forward from the hips with a flat back until you feel the back of the thigh stretch.^Breathe slowly and ease deeper; stop short of pain. Repeat on the other leg.
+seated-forward-fold|Hamstrings · calves · lower back|Sit tall with both legs straight in front of you, toes pointing up.^Hinge from the hips and reach toward your shins or toes, keeping your chest long.^Stop where you feel a firm stretch behind the legs; do not yank or round hard.
+lying-hamstring-stretch-towel|Hamstrings · calves|Lie on your back and loop a towel around the ball of one foot.^Raise that leg toward the ceiling, knee soft or straight, and gently pull the towel toward you. The other leg stays flat.^Keep your hips down and your head relaxed. Switch legs.
+standing-quad-stretch|Quads · hip flexors|Stand tall, holding a wall or chair for balance.^Bend one knee and hold that ankle behind you, knees close together.^Tuck the pelvis slightly so you feel the front of the thigh, not your lower back. Switch legs.
+couch-stretch-wall|Quads · hip flexors|Kneel facing away from a wall with one shin up the wall and the knee on a mat or towel.^Step the other foot forward into a lunge and lift your chest as the hips sink forward.^Squeeze the glute of the back leg; ease off if the knee complains. Switch sides.
+half-kneeling-hip-flexor-stretch|Hip flexors · quads|Kneel on one knee on a mat with the other foot forward, knee over the ankle.^Squeeze the glute of the kneeling leg and shift your hips forward until the front of that hip stretches.^Stay tall; raise the same-side arm overhead for more. Switch sides.
+chair-hip-flexor-stretch|Hip flexors · quads|Stand facing away from a sturdy chair and rest the top of one foot on the seat behind you.^Bend the front knee a little and tuck the pelvis as you shift forward.^Hold a wall for balance; keep your torso upright. Switch legs.
+pigeon-pose|Glutes · outer hips · hip rotators|From all fours slide one knee forward behind the same-side wrist, shin angled across your body.^Extend the other leg straight back and square your hips to the floor.^Lean forward over the front shin for a deeper stretch; use a cushion under the hip if needed. Switch sides.
+lying-figure-4-stretch|Glutes · piriformis · outer hips|Lie on your back with both knees bent and feet flat.^Cross one ankle over the opposite knee, then pull the lower thigh toward your chest.^Keep your head and shoulders down; flex the top foot to protect the knee. Switch sides.
+seated-figure-4-stretch-chair|Glutes · piriformis · outer hips|Sit tall on a sturdy chair and rest one ankle on the opposite knee.^Keep the spine long and hinge forward from the hips until you feel it in the glute.^Press gently on the raised knee if you want more. Switch sides.
+knee-to-chest-stretch|Glutes · lower back · hip extensors|Lie on your back with your legs straight.^Pull one knee toward your chest with both hands, keeping the other leg relaxed on the floor.^Hold, breathing slowly, then switch legs.
+wall-calf-stretch|Calves (gastrocnemius)|Face a wall with hands on it and step one foot back, heel down and toes pointing forward.^Keep the back knee straight and lean your hips toward the wall.^You should feel the upper calf stretch. Switch legs.
+soleus-wall-stretch|Lower calf (soleus) · Achilles|Face a wall and step one foot back, then bend both knees while keeping the back heel on the floor.^Drive the back knee toward the floor until you feel a low calf stretch.^Keep the heel down and the foot pointing forward. Switch legs.
+downward-dog|Calves · hamstrings · shoulders|Start on all fours, tuck your toes and lift your hips up and back into an upside-down V.^Press the floor away, keep your back long and your heels reaching down (they do not need to touch).^Pedal the heels gently if you want to stretch each calf.
+butterfly-stretch|Adductors · inner thighs · groin|Sit tall and bring the soles of your feet together, knees falling out to the sides.^Hold your feet and hinge forward from the hips with a long spine.^Let the knees relax toward the floor; do not push them down with force.
+seated-straddle-stretch|Adductors · hamstrings|Sit with your legs open in a wide V, knees and toes pointing up.^Walk your hands forward between your legs, keeping your back long.^Stop at a firm, comfortable stretch along the inner thighs.
+side-lunge-stretch|Adductors · inner thighs · hips|Stand wide, then shift your weight to one side and bend that knee while the other leg stays straight.^Keep the bent foot flat and the chest up; sit your hips back.^Feel the stretch in the inner thigh of the straight leg. Switch sides.
+standing-it-band-stretch|IT band · outer hip · obliques|Stand tall and cross one leg behind the other, feet close together.^Lean away from the back leg, pushing that hip out to the side and reaching the same arm overhead.^Feel the stretch along the outside of the hip and thigh. Switch sides.
+supine-twist|Outer hip · glutes · lower back|Lie on your back, knees bent, arms out to the sides.^Drop both knees to one side, keeping your shoulders flat on the floor.^Let gravity do the work and breathe slowly. Switch sides.
+deep-squat-hold|Hips · adductors · ankles · glutes|Stand with feet slightly wider than shoulders and sink into the deepest squat you can, heels down.^Press your elbows against your knees and keep your chest up.^Hold a post or door frame for balance if needed.
+standing-leg-swings|Hamstrings · hip flexors · glutes|Hold a wall or chair and stand tall on one leg.^Swing the other leg forward and back in a smooth, controlled arc, a little higher each swing.^Keep your torso upright; do not force the range. Switch legs.
+ankle-circles|Ankles · calves|Sit or stand holding a support and lift one foot off the floor.^Draw slow, wide circles with your toes, then reverse direction.^Move only the ankle, not the leg. Switch feet.
+world-s-greatest-stretch|Hip flexors · hamstrings · glutes · upper back|From a push-up position step one foot outside the same-side hand into a deep lunge.^Rotate your chest toward the front leg and reach the arm up to the ceiling, then lower it and repeat.^Move slowly with control, then switch sides.
+overhead-triceps-stretch|Triceps · lats · shoulders|Raise one arm, bend the elbow and drop your hand behind your head.^Use the other hand to press the elbow gently back and down.^Keep your ribs down and your neck long. Switch arms.
+cross-body-shoulder-stretch|Rear delts · shoulders · upper back|Bring one arm straight across your chest at shoulder height.^Hug it with the other forearm just above the elbow and pull it toward you.^Keep your shoulders down and square. Switch arms.
+doorway-chest-stretch|Chest · front delts|Stand in a doorway with forearms on the frame, elbows bent about 90° and just below shoulder height.^Step one foot through until you feel the chest stretch.^Keep your ribs down and breathe; raise or lower your arms to stretch different fibers.
+wall-chest-stretch-one-arm|Chest · front delts · biceps|Stand beside a wall with your arm straight out behind you, palm flat on the wall at shoulder height.^Slowly turn your body away from the wall until you feel the chest and front of the shoulder stretch.^Keep the shoulder down. Switch arms.
+clasped-hands-chest-opener|Chest · front delts · biceps|Stand tall and clasp your hands behind your back with straight arms.^Squeeze your shoulder blades together and lift your hands slightly away from your body.^Keep your chin level and avoid arching your lower back.
+wall-biceps-stretch|Biceps · forearm flexors · front delts|Place your palm flat on a wall at shoulder height with fingers pointing back and arm straight.^Slowly rotate your body away from the wall until you feel the front of the arm stretch.^Keep the elbow straight but not locked. Switch arms.
+wrist-flexor-stretch|Wrist flexors · forearms|Extend one arm in front of you with the palm up.^Use the other hand to gently pull your fingers down and back toward the floor.^Keep the elbow straight and stop at a mild stretch. Switch arms.
+wrist-extensor-stretch|Wrist extensors · forearms|Extend one arm in front of you with the palm facing down.^Use the other hand to gently pull the back of your hand toward you, fingers pointing to the floor.^Keep the elbow straight and the shoulder relaxed. Switch arms.
+prayer-stretch|Wrist flexors · forearms · fingers|Press your palms together in front of your chest, fingers pointing up.^Lower your hands slowly toward your waist, keeping the palms together, until you feel the forearms stretch.^Keep your elbows out to the sides.
+reverse-prayer-stretch|Wrist extensors · forearms · shoulders|Bring the backs of your hands together in front of your chest with fingers pointing down.^Rotate your hands up so the fingers point toward your chin and press the backs of the hands together.^Stay relaxed in the shoulders and breathe.
+quadruped-wrist-stretch|Wrist flexors · forearms|Start on all fours with your palms on the floor, fingers pointing toward your knees.^Slowly rock your hips back toward your heels until you feel the forearms and wrists stretch.^Move gently, keep your palms flat, then rock forward and repeat.
+sleeper-shoulder-stretch|Rotator cuff · rear shoulder|Lie on your side with the bottom arm in front of you, elbow bent 90° and forearm pointing up.^Gently press the wrist toward the floor with your other hand.^Stop at a mild stretch in the back of the shoulder. Switch sides.
+thread-the-needle-stretch|Shoulders · upper back · rear delts|Start on all fours and slide one arm across the floor under your body, palm up.^Lower the shoulder and ear toward the floor and rest there.^Keep your hips over your knees and breathe. Switch sides.
+child-s-pose-with-reach|Lats · shoulders · upper back|Kneel, sit your hips back toward your heels and reach both arms forward along the floor.^Press your hands down and lengthen through your arms and sides.^Walk your hands to one side to stretch the opposite lat.
+kneeling-bench-lat-stretch|Lats · shoulders · chest|Kneel in front of a flat bench and rest both forearms on it, elbows about shoulder width.^Sit your hips back and let your chest sink toward the floor.^Keep your core lightly braced and breathe slowly.
+upper-trap-stretch|Upper traps · neck · shoulders|Sit or stand tall and tilt one ear toward the same shoulder.^Hold the opposite arm behind your back or rest your hand gently on the head for light pressure.^Keep the shoulders low and never pull hard on the neck. Switch sides.
+arm-circles|Shoulders · upper back|Stand tall with your arms straight out to the sides.^Make small circles, then gradually bigger ones, then reverse direction.^Keep your shoulders down and your breathing steady.
+wall-angels|Shoulders · upper back · chest|Stand with your back, head and hips against a wall and your arms bent in a goalpost position.^Slide your arms up the wall as far as you can without arching your back, then lower.^Move slowly and keep your ribs and lower back against the wall.
+band-shoulder-pass-through|Shoulders · chest · upper back|Hold a band with a wide grip in front of your thighs.^With straight arms lift it overhead and behind you as far as you comfortably can, then return.^Use a wider grip if your shoulders pinch.
+wrist-circles|Wrists · forearms|Hold your arms out in front of you with fists loosely closed.^Draw slow circles with the wrists, then reverse direction.^Move only the wrists and keep the forearms still.
+finger-extension-stretch|Finger flexors · palm · forearm|Hold one arm out with the palm facing forward and fingers pointing up.^Use the other hand to gently pull all the fingers back toward you.^Keep the elbow straight and stop at a mild stretch. Switch hands.`;
+const STRETCH_REQ=`|standing-hamstring-stretch,seated-forward-fold,lying-hamstring-stretch-towel,standing-quad-stretch,couch-stretch-wall,half-kneeling-hip-flexor-stretch,pigeon-pose,lying-figure-4-stretch,knee-to-chest-stretch,wall-calf-stretch,soleus-wall-stretch,downward-dog,butterfly-stretch,seated-straddle-stretch,side-lunge-stretch,standing-it-band-stretch,supine-twist,deep-squat-hold,standing-leg-swings,ankle-circles,world-s-greatest-stretch,overhead-triceps-stretch,cross-body-shoulder-stretch,doorway-chest-stretch,wall-chest-stretch-one-arm,clasped-hands-chest-opener,wall-biceps-stretch,wrist-flexor-stretch,wrist-extensor-stretch,prayer-stretch,reverse-prayer-stretch,quadruped-wrist-stretch,sleeper-shoulder-stretch,thread-the-needle-stretch,child-s-pose-with-reach,upper-trap-stretch,arm-circles,wall-angels,wrist-circles,finger-extension-stretch
+chair|chair-hip-flexor-stretch,seated-figure-4-stretch-chair
+bench|kneeling-bench-lat-stretch
+band|band-shoulder-pass-through`;
+const STRETCH_SIDE=new Set(["standing-hamstring-stretch", "lying-hamstring-stretch-towel", "standing-quad-stretch", "couch-stretch-wall", "half-kneeling-hip-flexor-stretch", "chair-hip-flexor-stretch", "pigeon-pose", "lying-figure-4-stretch", "seated-figure-4-stretch-chair", "knee-to-chest-stretch", "wall-calf-stretch", "soleus-wall-stretch", "side-lunge-stretch", "standing-it-band-stretch", "supine-twist", "standing-leg-swings", "ankle-circles", "world-s-greatest-stretch", "overhead-triceps-stretch", "cross-body-shoulder-stretch", "wall-chest-stretch-one-arm", "wall-biceps-stretch", "wrist-flexor-stretch", "wrist-extensor-stretch", "sleeper-shoulder-stretch", "thread-the-needle-stretch", "upper-trap-stretch", "finger-extension-stretch"]);
+const STRETCH_HOLD={"standing-hamstring-stretch": 30, "seated-forward-fold": 30, "lying-hamstring-stretch-towel": 30, "standing-quad-stretch": 30, "couch-stretch-wall": 30, "half-kneeling-hip-flexor-stretch": 30, "chair-hip-flexor-stretch": 30, "pigeon-pose": 30, "lying-figure-4-stretch": 30, "seated-figure-4-stretch-chair": 30, "knee-to-chest-stretch": 30, "wall-calf-stretch": 30, "soleus-wall-stretch": 30, "downward-dog": 30, "butterfly-stretch": 30, "seated-straddle-stretch": 30, "side-lunge-stretch": 30, "standing-it-band-stretch": 30, "supine-twist": 30, "deep-squat-hold": 30, "standing-leg-swings": 30, "ankle-circles": 30, "world-s-greatest-stretch": 30, "overhead-triceps-stretch": 30, "cross-body-shoulder-stretch": 30, "doorway-chest-stretch": 30, "wall-chest-stretch-one-arm": 30, "clasped-hands-chest-opener": 30, "wall-biceps-stretch": 30, "wrist-flexor-stretch": 30, "wrist-extensor-stretch": 30, "prayer-stretch": 30, "reverse-prayer-stretch": 30, "quadruped-wrist-stretch": 30, "sleeper-shoulder-stretch": 30, "thread-the-needle-stretch": 30, "child-s-pose-with-reach": 30, "kneeling-bench-lat-stretch": 30, "upper-trap-stretch": 30, "arm-circles": 30, "wall-angels": 30, "band-shoulder-pass-through": 30, "wrist-circles": 30, "finger-extension-stretch": 30};
+const STRETCH_GROUPS=['Stretch Legs','Stretch Arms'];
+const isStretch=ex=>!!ex&&ex.eq==='Stretch';
+const exKindLbl=ex=>isStretch(ex)?(ex.t==='d'?'dynamic stretch':'static stretch'):ex.t==='c'?'compound':'isolation';
+
 // ===== Exercise library: name|primary muscle|equipment|c(ompound)/i(solation)
 const EX_TXT=`Barbell Bench Press|Chest|Barbell|c
 Incline Barbell Bench Press|Chest|Barbell|c
@@ -495,7 +601,7 @@ Single-Leg Calf Raise|Calves|Bodyweight|i
 Kettlebell High Pull|Back|Kettlebell|c
 Band Reverse Curl|Forearms|Band|i`;
 const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-const EXERCISES=EX_TXT.split('\n').map(l=>{const a=l.split('|');return{id:slug(a[0]),name:a[0],m:a[1],eq:a[2],t:a[3]}});
+const EXERCISES=(EX_TXT+'\n'+STRETCH_EX).split('\n').map(l=>{const a=l.split('|');return{id:slug(a[0]),name:a[0],m:a[1],eq:a[2],t:a[3]}});
 const MUSCLES=['Chest','Back','Shoulders','Biceps','Triceps','Quads','Hamstrings','Glutes','Calves','Abs','Forearms'];
 const EQUIP=['Barbell','Dumbbell','Machine','Cable','Bodyweight','Kettlebell','Band'];
 // secondary muscles count as half a set for weekly volume
@@ -888,7 +994,7 @@ kb|kettlebell-high-pull
 rings|ring-dip,ring-push-up,trx-biceps-curl,trx-row
 rings/rack|inverted-row
 sliders|slider-leg-curl
-wheel|ab-wheel-rollout`.split('\n').forEach(l=>{const [r,ids]=l.split('|');ids.split(',').forEach(i=>o[i]=r)});return o})();
+wheel|ab-wheel-rollout`.split('\n').forEach(l=>{const [r,ids]=l.split('|');ids.split(',').forEach(i=>o[i]=r)});STRETCH_REQ.split('\n').forEach(l=>{const [r,ids]=l.split('|');ids.split(',').forEach(i=>o[i]=r)});return o})();
 const HOME_BY_EQ={Bodyweight:'',Band:'band',Kettlebell:'kb',Dumbbell:'db'};
 function homeReq(ex){const o=HOME_OV[ex.id];if(o!==undefined)return o;
  if(ex.custom)return ex.eq==='Barbell'?'barbell':HOME_BY_EQ[ex.eq]!==undefined?HOME_BY_EQ[ex.eq]:ex.eq==='Other'?'':'-';
@@ -897,10 +1003,11 @@ function homeFits(ex,own){const rq=homeReq(ex);if(rq==='-')return false;const o=
  return rq.split('+').filter(Boolean).every(t=>t.split('/').some(a=>o.has(a)))}
 function homeNeeds(ex){const rq=homeReq(ex);if(rq==='-')return'';if(!rq)return'Bodyweight';return rq.split('+').map(t=>t.split('/').map(a=>HOME_EQ_NAME[a]||a).join(' or ')).join(' + ')}
 // Builder muscle groups (internal muscle names) and quick presets
-const GROUPS=['Chest','Back','Shoulders','Biceps','Triceps','Quads','Hamstrings','Glutes','Calves','Abs','Forearms'];
-const GROUP_LBL={Abs:'Core',Quads:'Quads',Hamstrings:'Hamstrings',Glutes:'Glutes'};
+const GROUPS=['Chest','Back','Shoulders','Biceps','Triceps','Quads','Hamstrings','Glutes','Calves','Abs','Forearms','Stretch Legs','Stretch Arms'];
+const GROUP_LBL={Abs:'Core',Quads:'Quads',Hamstrings:'Hamstrings',Glutes:'Glutes','Stretch Legs':'Leg stretches','Stretch Arms':'Arm stretches'};
+const isStretchGroup=g=>g==='Stretch Legs'||g==='Stretch Arms';
 const gLbl=m=>GROUP_LBL[m]||m;
-const PRESETS=[['Full body',['Chest','Back','Shoulders','Quads','Hamstrings','Glutes','Abs']],['Upper',['Chest','Back','Shoulders','Biceps','Triceps']],['Lower',['Quads','Hamstrings','Glutes','Calves']],['Push',['Chest','Shoulders','Triceps']],['Pull',['Back','Biceps']],['Arms',['Biceps','Triceps','Forearms']]];
+const PRESETS=[['Full body',['Chest','Back','Shoulders','Quads','Hamstrings','Glutes','Abs']],['Upper',['Chest','Back','Shoulders','Biceps','Triceps']],['Lower',['Quads','Hamstrings','Glutes','Calves']],['Push',['Chest','Shoulders','Triceps']],['Pull',['Back','Biceps']],['Arms',['Biceps','Triceps','Forearms']],['Stretching',['Stretch Legs','Stretch Arms']]];
 const GOALS=[['muscle','Build muscle'],['strength','Strength'],['endurance','Endurance']];
 const MINS=[20,30,45,60];
 // Exercise preferences: staples get picked more, advanced/odd moves only when nothing else fits.
@@ -919,10 +1026,10 @@ const FAMILIES=[['pushup',/push-up/],['dip',/dip$/],['chestpress',/bench press|f
  ['ohpress',/overhead press|shoulder press|arnold|handstand|z-press|push-press|cuban/],['raise',/lateral-raise|front-raise|lu-raise|y-raise|rear-delt|face-pull|pull-apart|snow-angel|y-t-w|cobra|superman/],['fly',/(^|-)fly$|crossover|pec/],['shrug',/shrug|upright|high-pull/],
  ['legcurl',/leg-curl|walkout|nordic|glute-ham/],['curl',/curl$|curl-/],['trext',/extension|skull|kickback|pushdown|tate|jm-press/],['lunge',/lunge|step-up|split-squat|bulgarian|cossack|curtsy|skater/],['squat',/squat/],['hinge',/deadlift|good-morning|swing|romanian|pull-through/],
  ['bridge',/bridge|hip-thrust|frog-pump/],['calf',/calf|tibialis|pogo/],['abhold',/plank|hollow|dead-bug|bird-dog|hold/],['crunch',/crunch|sit-up|v-up/],['legraise',/leg-raise|knee-raise|flutter|toes-to-bar/],['twist',/twist|windmill|side-bend|woodchop|rotation/],['abduct',/abduction|clamshell|hydrant|lateral-walk|monster|donkey/]];
-const famOf=ex=>{for(const [f,re] of FAMILIES)if(re.test(ex.id))return f;return ex.id};
-const GROUP_W={Chest:1,Back:1,Quads:1,Hamstrings:.9,Glutes:.9,Shoulders:.8,Biceps:.55,Triceps:.55,Abs:.6,Calves:.45,Forearms:.35};
-const GROUP_CAP={Chest:6,Back:6,Quads:6,Hamstrings:5,Glutes:5,Shoulders:5,Biceps:4,Triceps:4,Abs:5,Calves:3,Forearms:3};
-const ORDER_RANK=['Quads','Hamstrings','Glutes','Chest','Back','Shoulders','Triceps','Biceps','Calves','Forearms','Abs'];
+const famOf=ex=>{if(isStretch(ex))return ex.id;for(const [f,re] of FAMILIES)if(re.test(ex.id))return f;return ex.id};
+const GROUP_W={Chest:1,Back:1,Quads:1,Hamstrings:.9,Glutes:.9,Shoulders:.8,Biceps:.55,Triceps:.55,Abs:.6,Calves:.45,Forearms:.35,'Stretch Legs':.7,'Stretch Arms':.7};
+const GROUP_CAP={Chest:6,Back:6,Quads:6,Hamstrings:5,Glutes:5,Shoulders:5,Biceps:4,Triceps:4,Abs:5,Calves:3,Forearms:3,'Stretch Legs':12,'Stretch Arms':12};
+const ORDER_RANK=['Quads','Hamstrings','Glutes','Chest','Back','Shoulders','Triceps','Biceps','Calves','Forearms','Abs','Stretch Legs','Stretch Arms'];
 const exWeight=ex=>STAPLES.has(ex.id)?4:LOWPRI.has(ex.id)?.12:1;
 function homePool(g,own,fallback){// exercises that train muscle g and fit the gear; secondary-muscle matches fill thin groups (e.g. chin-ups for biceps)
  let p=allEx().filter(e=>e.m===g&&homeFits(e,own)).map(e=>({e,w:exWeight(e)}));
@@ -931,6 +1038,7 @@ function homePool(g,own,fallback){// exercises that train muscle g and fit the g
 function homeCount(g,own){return allEx().filter(e=>e.m===g&&homeFits(e,own)).length}
 function pickW(arr,rng){let tot=0;for(const x of arr)tot+=x.w;let r=rng()*tot;for(const x of arr){r-=x.w;if(r<=0)return x}return arr[arr.length-1]}
 function prescribe(ex,goal){const c=ex.t==='c',id=ex.id;let sets=3,a,b,rest;
+ if(isStretch(ex)){const h=Math.round((STRETCH_HOLD[id]||30)*(goal==='endurance'?1.5:1));return{exId:id,sets:2,repMin:h,repMax:h,rest:10}}
  if(goal==='strength'){sets=c?4:3;a=c?5:8;b=c?8:12;rest=c?120:75}
  else if(goal==='endurance'){sets=3;a=c?15:20;b=c?20:30;rest=c?45:30}
  else{a=c?8:12;b=c?12:15;rest=c?90:60}
@@ -940,13 +1048,13 @@ function prescribe(ex,goal){const c=ex.t==='c',id=ex.id;let sets=3,a,b,rest;
  else if(ex.eq==='Band'){a=Math.max(a,12);b=Math.max(b,a+6)}
  else if(ex.eq==='Bodyweight'){a=Math.max(a,10);b=Math.max(b,a+8)}
  return{exId:id,sets,repMin:a,repMax:b,rest}}
-function allocSlots(groups,N,own){const n=groups.length;N=clamp(Math.max(N,n),n,12);
+function allocSlots(groups,N,own){const n=groups.length;const onlyStr=n>0&&groups.every(isStretchGroup);N=clamp(Math.max(N,n),n,onlyStr?18:12);
  const cap={};groups.forEach(g=>{const p=homePool(g,own,homeCount(g,own)<3);const easy=p.filter(x=>!LOWPRI.has(x.e.id)).length;cap[g]=Math.min(GROUP_CAP[g]||4,easy||Math.min(2,p.length))});
  const slots={};groups.forEach(g=>slots[g]=cap[g]>0?1:0);let left=N-groups.filter(g=>slots[g]).length;
  while(left>0){let best=null,bv=-1;for(const g of groups){if(slots[g]>=cap[g])continue;const v=(GROUP_W[g]||.5)/(slots[g]+1);if(v>bv){bv=v;best=g}}if(!best)break;slots[best]++;left--}
  return slots}
 function genWorkout(o,rng=Math.random){const own=o.equip||[];const groups=GROUPS.filter(g=>(o.muscles||[]).includes(g));
- const N={20:4,30:5,35:6,45:7,60:9}[o.mins]||6;const slots=allocSlots(groups,N,own);const picked=[];const famCount={};const notes=[];
+ const onlyStr=groups.length>0&&groups.every(isStretchGroup);const N=(onlyStr?{20:8,30:12,35:14,45:16,60:18}:{20:4,30:5,35:6,45:7,60:9})[o.mins]||6;const slots=allocSlots(groups,N,own);const picked=[];const famCount={};const notes=[];
  for(const g of groups){const want=slots[g]||0;const thin=homeCount(g,own)<Math.max(3,want);const base=homePool(g,own,thin);const chosen=[];
   for(const pass of [1,2,3,4]){// 1: easy staples, one per movement family; 2: allow 2 per family; 3: let advanced moves in; 4: anything
    for(let i=chosen.length;i<want;i++){const wantC=i%2===0?'c':'i';
@@ -956,14 +1064,14 @@ function genWorkout(o,rng=Math.random){const own=o.equip||[];const groups=GROUPS
   chosen.forEach(e=>picked.push(e));
   if(!base.length)notes.push(`No ${gLbl(g).toLowerCase()} exercises fit your gear. Add ${g==='Forearms'?'dumbbells, a kettlebell or a pull-up bar':g==='Biceps'?'bands, dumbbells or a pull-up bar':'a bit more gear'} to include them.`);
   else if(chosen.length<Math.min(want,3)||(thin&&chosen.length<2))notes.push(`${gLbl(g)} options are limited with your gear. Add ${g==='Back'?'a pull-up bar, bands or dumbbells':g==='Biceps'?'bands, dumbbells or a pull-up bar':g==='Triceps'?'bands, dumbbells or dip bars':'bands or dumbbells'} for more.`)}
- const rank=e=>{const g=ORDER_RANK.indexOf(e.m);const k=e.m==='Abs'?3:(e.m==='Calves'||e.m==='Forearms')?2:e.t==='c'?0:1;return k*100+(g<0?50:g)};
+ const rank=e=>{const g=ORDER_RANK.indexOf(e.m);const k=isStretch(e)?4:e.m==='Abs'?3:(e.m==='Calves'||e.m==='Forearms')?2:e.t==='c'?0:1;return k*100+(g<0?50:g)};
  picked.sort((a,b)=>rank(a)-rank(b));
  const items=picked.map(e=>Object.assign(prescribe(e,o.goal),{g:e.m}));
  return{items,notes,name:genName(groups)}}
-function genName(groups){if(!groups.length)return'Home workout';const full=PRESETS[0][1];if(full.every(g=>groups.includes(g))&&groups.length>=6)return'Full body · Home';
+function genName(groups){if(!groups.length)return'Home workout';if(groups.every(isStretchGroup))return groups.length>1?'Full stretch · Home':gLbl(groups[0])+' · Home';const full=PRESETS[0][1];if(full.every(g=>groups.includes(g))&&groups.length>=6)return'Full body · Home';
  const up=PRESETS[1][1],lo=PRESETS[2][1];if(groups.length>=4&&groups.every(g=>up.includes(g)))return'Upper body · Home';if(groups.length>=3&&groups.every(g=>lo.includes(g)))return'Lower body · Home';
  return(groups.length>3?groups.slice(0,3).map(gLbl).join(' + ')+' +':groups.map(gLbl).join(' + '))+' · Home'}
-function itemMinutes(items){return Math.max(5,Math.round(items.reduce((a,i)=>a+i.sets*(45+i.rest),0)/60/5)*5)}
+function itemMinutes(items){return Math.max(5,Math.round(items.reduce((a,i)=>a+i.sets*(isStretch(exById(i.exId))?(i.repMax||30)+i.rest:45+i.rest),0)/60/5)*5)}
 function swapOptions(items,idx,own){const it=items[idx];const ex=exById(it.exId);const g=it.g||ex.m;
  const inPlan=new Set(items.map(i=>i.exId));const fam=new Set(items.map((i,k)=>k===idx?null:famOf(exById(i.exId))));
  return homePool(g,own,homeCount(g,own)<3).filter(x=>!inPlan.has(x.e.id)).map(x=>({e:x.e,w:x.w*(fam.has(famOf(x.e))?.25:1)*(x.e.t===ex.t?1.5:1)}))}
@@ -988,15 +1096,40 @@ function hasLifter(){const L=S.lifter||{};return L.age>0&&(L.sex==='male'||L.sex
 function migrate(s){const d=defState();const o=Object.assign(d,s,{train:Object.assign(d.train,s.train||{}),home:Object.assign(defHome(),s.home||{})});
  const old={};let any=false;NUTR_KEYS.forEach(k=>{if(k in o){old[k]=o[k];any=true;delete o[k]}});
  if(any){try{if(localStorage.getItem(LEGACY_KEY)==null)localStorage.setItem(LEGACY_KEY,JSON.stringify(old))}catch(e){}}
+ delete o._meta;if(!Array.isArray(o.train.sessions))o.train.sessions=[];if(!Array.isArray(o.train.programs))o.train.programs=[];if(!Array.isArray(o.train.custom))o.train.custom=[];
  o.v=2;if(!Array.isArray(o.home.equip))o.home.equip=[];if(!Array.isArray(o.home.muscles))o.home.muscles=[];o.lifter=Object.assign(defLifter(),o.lifter||{});o.lifterHint=!!o.lifterHint;o.dbs=Object.assign(defDbs(),o.dbs||{});if(!['selecttech552','step5','custom'].includes(o.dbs.kind))o.dbs.kind='selecttech552';
  const oldDial=[5,7.5,10,12.5,15,17.5,20,22.5,25,30,35,40,45,50,52.5];
  const cur=String(o.dbs.custom||'').split(/[,;\s]+/).map(Number).filter(x=>x>0).sort((a,b)=>a-b);
  if(o.dbs.kind==='custom'&&cur.length===oldDial.length&&cur.every((x,i)=>Math.abs(x-oldDial[i])<0.01)){o.dbs.kind='selecttech552';o.dbs.custom=''}
  if(typeof remapInclinedState==='function')remapInclinedState(o);
  return o}
-function load(){try{const s=JSON.parse(localStorage.getItem(LS_KEY));if(s&&s.v)return migrate(s)}catch(e){}return defState()}
+function load(){let raw=null;try{raw=localStorage.getItem(LS_KEY)}catch(e){}
+ if(raw==null){BOOT_EMPTY=true;return defState()}
+ try{const s=JSON.parse(raw);if(s&&s.v)return migrate(s)}catch(e){}
+ BOOT_CORRUPT=true;try{localStorage.setItem(LS_KEY+'_corrupt',raw)}catch(e){}return defState()}
+// ===== Durable storage: localStorage is the live copy, IndexedDB holds a mirror, and the browser is asked not to evict either.
+let BOOT_EMPTY=false,BOOT_CORRUPT=false,MIRROR_READY=false,MIRROR_T=0,MIRROR_AT=0,MIRROR_INFO=null,PERSIST_STATE=null,LAST_SAVED=0,TICK_T=0;
 let S=load();
-function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(S))}catch(e){toast('Could not save: storage full?')}}
+function idbOpen(){return new Promise((res,rej)=>{try{const r=indexedDB.open('homelift',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
+function idbGet(k){return idbOpen().then(db=>new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}))}
+function idbPut(k,v){return idbOpen().then(db=>new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)}))}
+function stateCounts(s){s=s||{};const t=s.train||{};const L=s.lifter||{};return{profile:!!(L.age>0&&L.weightKg>0&&(L.sex==='male'||L.sex==='female')),saved:(t.programs||[]).filter(p=>p.builder).length,programs:(t.programs||[]).filter(p=>!p.builder).length,logged:(t.sessions||[]).length,custom:(t.custom||[]).length,active:!!t.active}}
+function isPristine(s){const c=stateCounts(s);return!c.profile&&!c.saved&&!c.programs&&!c.logged&&!c.custom&&!c.active&&!((s.home||{}).equip||[]).length&&!(s.home||{}).draft}
+function flashSaved(){const el=document.getElementById('savedtick');if(!el)return;el.textContent='✓ Saved';el.classList.add('on');clearTimeout(TICK_T);TICK_T=setTimeout(()=>el.classList.remove('on'),1400)}
+function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(S));LAST_SAVED=Date.now();flashSaved()}catch(e){toast('Could not save: storage full?')}queueMirror()}
+function queueMirror(){if(!MIRROR_READY)return;clearTimeout(MIRROR_T);MIRROR_T=setTimeout(flushMirror,400)}
+function flushMirror(){clearTimeout(MIRROR_T);if(!MIRROR_READY||typeof indexedDB==='undefined')return Promise.resolve();let json;try{json=JSON.stringify({app:'home-lift',savedAt:Date.now(),state:S})}catch(e){return Promise.resolve()}
+ return idbPut('state',json).then(()=>{MIRROR_AT=Date.now();MIRROR_INFO={savedAt:MIRROR_AT,counts:stateCounts(S)};if(typeof refreshDataCard==='function')refreshDataCard()}).catch(()=>{MIRROR_AT=0})}
+function restoreFromMirror(m,quiet){S=migrate(m.state);save();SHEETS=[];renderSheets();render();if(!quiet)toast('Restored your profile and workouts from the backup copy on this device',4500)}
+function initDurable(){
+ try{if(navigator.storage&&navigator.storage.persisted){navigator.storage.persisted().then(p=>p?true:navigator.storage.persist()).then(p=>{PERSIST_STATE=!!p;if(typeof refreshDataCard==='function')refreshDataCard()}).catch(()=>{PERSIST_STATE=false})}}catch(e){}
+ if(typeof indexedDB==='undefined'){return}
+ idbGet('state').then(raw=>{let m=null;try{m=raw?JSON.parse(raw):null}catch(e){}
+  MIRROR_INFO=m&&m.state?{savedAt:m.savedAt,counts:stateCounts(m.state)}:null;MIRROR_AT=m?m.savedAt:0;
+  if(m&&m.state&&(BOOT_EMPTY||BOOT_CORRUPT)&&isPristine(S)&&!isPristine(m.state)){MIRROR_READY=true;restoreFromMirror(m)}
+  else{MIRROR_READY=true;flushMirror()}
+ }).catch(()=>{MIRROR_READY=false})}
+
 // dates (local)
 const dkey=(d=new Date())=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
 const pd=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
@@ -1018,7 +1151,7 @@ const dispW=kg=>{const v=kg2u(kg);return Math.abs(v-Math.round(v))<0.05?String(M
 const exById=id=>EXERCISES.find(e=>e.id===id)||S.train.custom.find(e=>e.id===id)||{id,name:id,m:'Other',eq:'Other',t:'i'};
 const allEx=()=>EXERCISES.concat(S.train.custom);
 const e1rm=(w,r)=>r<=0?0:r===1?w:w*(1+r/30);// Epley
-const isTimed=ex=>/seconds/i.test(ex.name);
+const isTimed=ex=>isStretch(ex)||/seconds/i.test(ex.name);
 function incKg(ex){const lower=['Quads','Hamstrings','Glutes'].includes(ex.m);
  if(isLb()){const lb=(ex.eq==='Barbell'&&lower&&ex.t==='c')?10:5;return lb/2.2046226}
  return (ex.eq==='Barbell'&&lower&&ex.t==='c')?5:ex.eq==='Dumbbell'?2:2.5}
@@ -1045,7 +1178,7 @@ function snapLoad(kg,ex){if(kg==null||!(kg>0))return kg;
 function nextLoad(kg,ex){if(usesDbSet(ex)){const xs=dbKgs();if(xs){const nxt=xs.find(x=>x>kg+0.01);return nxt!=null?{w:nxt,capped:false}:{w:xs[xs.length-1],capped:true}}}
  const nw=snapLoad((kg||0)+loadStep(ex),ex);return{w:nw,capped:false}}
 function startLoad(ex){
- if(ex.eq==='Bodyweight'||isTimed(ex))return{w:null,band:null};
+ if(ex.eq==='Bodyweight'||isTimed(ex)||isStretch(ex))return{w:null,band:null};
  if(ex.eq==='Barbell'&&!ownBarbell())return{w:null,band:null};
  if(!hasLifter())return{w:null,band:null};
  const L=S.lifter,pat=patternOf(ex),pair=BW_RATIO[pat]||[0.30,0.15];
@@ -1060,6 +1193,7 @@ function startLoad(ex){
 // Double progression from the last session; first-time loads come from the profile when present.
 function suggestNext(exId,repMin,repMax,nSets){
  const ex=exById(exId);const H=exHistory(exId);
+ if(isStretch(ex))return{kind:'stretch',w:null,reps:repMax,text:`Hold ${repMax} seconds${STRETCH_SIDE.has(exId)?' on each side':''}. Ease in until you feel a mild stretch and breathe slowly; never push into pain.`};
  if(!H.length){
   const st=startLoad(ex);
   if(ex.eq==='Bodyweight'||isTimed(ex))return{kind:'new',w:null,reps:repMax,text:isTimed(ex)?`First time: hold for about ${repMax} seconds with good form. If that is easy, try a harder variation.`:`First time: do ${repMax} clean reps, stopping with 2–3 in reserve. If that is easy, try a harder variation.`};
@@ -1139,6 +1273,14 @@ function render(){applyTheme();const app=$('#app');
  const V={workout:vWorkout,plans:vPrograms,exercises:vExercises,history:vHistory,progress:vProgress};
  app.innerHTML=V[U.tab]();updateRest()}
 
+function fmtClock(t){return t?new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'—'}
+function dataLinesHtml(){const c=stateCounts(S);
+ const row=(a,b)=>`<div class="dataline"><span>${a}</span><b>${b}</b></div>`;
+ return row('Saved on this device',LAST_SAVED?'✓ '+fmtClock(LAST_SAVED):'✓ up to date')+
+  row('Backup copy (IndexedDB)',typeof indexedDB==='undefined'?'Not available':MIRROR_AT?'✓ '+fmtClock(MIRROR_AT):'Starting…')+
+  row('Storage protection',PERSIST_STATE===true?'✓ Protected':PERSIST_STATE===false?'Best effort · add to Home Screen':'Checking…')+
+  row('Profile',c.profile?'Saved':'Not set')+row('Saved workouts',String(c.saved))+row('Workouts logged',String(c.logged))+(c.active?row('Workout in progress','Saved'):'')}
+function refreshDataCard(){const el=document.getElementById('datalines');if(el)el.innerHTML=dataLinesHtml()}
 let SETTINGS_DRAFT=null,SETTINGS_FLASH=false,SETTINGS_FLASH_T=0;
 function cloneSettingsForm(){return{lifter:Object.assign(defLifter(),S.lifter||{}),dbs:Object.assign(defDbs(),S.dbs||{})}}
 function settingsForm(){return SETTINGS_DRAFT||cloneSettingsForm()}
@@ -1179,16 +1321,19 @@ function settingsSheet(){const F=settingsForm();const L=F.lifter||defLifter();co
  <h2 style="margin-top:14px">Appearance</h2><div class="seg">${['dark','light'].map(t=>`<button data-act="theme" data-v="${t}" class="${S.theme===t?'on':''}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div></div>
 <div class="card"><h2>Home gear</h2><div class="sm mut">${S.home.equip.length?S.home.equip.map(k=>esc(HOME_EQ_NAME[k]||k)).join(', ')+' (plus bodyweight)':'Bodyweight only'}</div>
  <div class="sm mut" style="margin-top:4px">Change it any time on the Workout tab. It is remembered for next time.</div><button class="btn full" style="margin-top:8px" data-act="cleargear">Reset gear to bodyweight only</button></div>
- <div class="card"><h2>Backup</h2><div class="row"><button class="btn grow" data-act="export">⬇ Export JSON</button><button class="btn grow" data-act="import">⬆ Import JSON</button></div><input type="file" id="importf" accept="application/json,.json" style="display:none">
- <div class="sm mut" style="margin-top:6px">Workouts live only in this browser (localStorage). Export regularly to keep a backup. Old Macro &amp; Lift backups still import; their nutrition data is ignored.</div><button class="btn bad full" style="margin-top:10px" data-act="reset">Erase all data</button></div>
- <div class="sm mut c">${APP_NAME} · v50 · all demo videos included</div>`}
+ <div class="card"><h2>Your data</h2><div id="datalines">${dataLinesHtml()}</div>
+<div class="sm mut" style="margin:8px 0">Your profile, saved workouts, history and any workout in progress are stored on this device, with a second copy kept in the browser database. The app also asks the browser to keep them.</div>
+<div class="row"><button class="btn grow" data-act="export">⬇ Export backup</button><button class="btn grow" data-act="import">⬆ Import backup</button></div><input type="file" id="importf" accept="application/json,.json" style="display:none">
+${MIRROR_INFO&&MIRROR_INFO.counts?`<button class="btn full" style="margin-top:8px" data-act="mirrorrestore">Restore from device backup copy (${fmtClock(MIRROR_INFO.savedAt)})</button>`:''}
+<div class="sm mut" style="margin-top:6px">Export saves a JSON file with your profile, saved workouts, custom moves, history and settings. Export now and then as a safety copy. Old Macro &amp; Lift backups still import; their nutrition data is ignored.</div><button class="btn bad full" style="margin-top:10px" data-act="reset">Erase all data</button></div>
+ <div class="sm mut c">${APP_NAME} · v51 · all demo videos included</div>`}
 
 // ===== Training views
 const fmtDur=ms=>{const m=Math.floor(ms/60000);return m>=60?Math.floor(m/60)+'h '+(m%60)+'m':m+' min'};
 const activeProg=()=>S.train.programs.find(p=>p.id===S.train.activeProg)||null;
 function nextDayIdx(p){const last=S.train.sessions.filter(s=>s.progId===p.id).sort((a,b)=>b.start-a.start)[0];return last?(last.dayIdx+1)%p.days.length:0}
-function setStr(x){return `${dispW(x.w||0)}×${x.r}${x.rir!==''&&x.rir!=null?' @'+x.rir:''}`}
-function exSummary(e){const ws=e.sets.filter(s=>s.done&&!s.warm);if(!ws.length)return'';const same=ws.every(s=>s.w===ws[0].w&&s.r===ws[0].r);return same?`${ws.length}×${ws[0].r} @ ${dispW(ws[0].w||0)} ${wu()}`:ws.map(setStr).join(', ')}
+function setStr(x){if(x.hold)return `${x.r} s`;return `${dispW(x.w||0)}×${x.r}${x.rir!==''&&x.rir!=null?' @'+x.rir:''}`}
+function exSummary(e){const ws=e.sets.filter(s=>s.done&&!s.warm);if(!ws.length)return'';if(ws[0].hold)return ws.length+' hold'+(ws.length>1?'s':'')+' · '+ws.map(s=>s.r+' s').join(', ');const same=ws.every(s=>s.w===ws[0].w&&s.r===ws[0].r);return same?`${ws.length}×${ws[0].r} @ ${dispW(ws[0].w||0)} ${wu()}`:ws.map(setStr).join(', ')}
 function lifterBanner(){if(hasLifter()||S.lifterHint)return'';
  return`<div class="hint"><div class="sm">Add age, sex and bodyweight in Settings for starting-weight suggestions.</div>
   <div class="row" style="margin-top:8px"><button class="btn sm" data-act="settings">Add profile</button><span class="grow"></span><button class="link sm mut" data-act="lifterskip">Not now</button></div></div>`}
@@ -1207,14 +1352,18 @@ function vWorkout(){const A=S.train.active;if(A)return vLive(A);
  return h}
 function vLive(A){const doneW=A.exs.reduce((a,e)=>a+e.sets.filter(s=>s.done&&!s.warm).length,0),totW=A.exs.reduce((a,e)=>a+e.sets.filter(s=>!s.warm).length,0);
  let h=lifterBanner()+`<div class="card"><div class="row"><div class="grow"><div class="b" style="font-size:17px">${esc(A.name)}</div><div class="sm mut">⏱ <span id="elapsed">${fmtDur(Date.now()-A.start)}</span> · ${doneW}/${totW} sets done</div></div>
- <button class="btn sm bad" data-act="discard">Discard</button><button class="btn sm ok" data-act="finish">Finish</button></div></div>`;
+ <button class="btn sm bad" data-act="discard">Discard</button><button class="btn sm ok" data-act="finish">Finish</button></div><div class="row" style="margin-top:6px"><button class="link sm" data-act="savelive">☆ Save this as a workout</button><span class="sm mut grow r">Auto-saved as you go</span></div></div>`;
  A.exs.forEach((e,ei)=>{const ex=exById(e.exId);const sg=suggestNext(e.exId,e.repMin,e.repMax,e.nSets);const H=exHistory(e.exId);const prev=H.length?workSets(H[H.length-1],e.exId):[];
-  let wi=0;const work=e.sets.filter(s=>!s.warm),dn=work.filter(s=>s.done).length,all=work.length>0&&dn===work.length;
-  h+=`<div class="card${all?' exdone':''}"><h2><span class="grow">${esc(ex.name)}${work.length?`<span class="setprog${all?' ok':''}">${all?'Complete · ':''}${dn}/${work.length} sets</span>`:''}</span><button class="link sm" data-act="howto" data-v="${e.exId}">▶ How to</button><button class="link sm" data-act="warmups" data-e="${ei}">🔥 Warm-ups</button><button class="link bad" data-act="rmex" data-e="${ei}" aria-label="Remove">✕</button></h2>
-  <div class="sm mut" style="margin-top:-6px">${ex.m} · ${ex.eq} · target ${e.repMin}–${e.repMax} ${isTimed(ex)?'sec':'reps'} · rest ${Math.round(e.rest/60*10)/10} min</div>
-  <div class="sugg">${sg.w!=null?`<button type="button" class="suggfill" data-act="fillw" data-e="${ei}" data-w="${dispW(sg.w)}" data-r="${sg.reps||''}">Suggested: ${dispW(sg.w)} ${wu()}${sg.reps!=null?` × ${sg.reps}`:''}</button>`:sg.band?`<b>Suggested: ${esc(sg.band)} band</b>`:'<b>Suggested:</b>'}<div class="sm mut" style="margin:3px 0 0">${esc(sg.text)}</div></div>${ex.eq==='Bodyweight'||ex.eq==='Band'?'<div class="sm mut" style="margin:-2px 0 6px">Bodyweight/band move: leave the weight at 0 (or log any extra load) and chase more reps or a harder variation.</div>':''}
+  const st=isStretch(ex),side=st&&STRETCH_SIDE.has(e.exId);let wi=0;const work=e.sets.filter(s=>!s.warm),dn=work.filter(s=>s.done).length,all=work.length>0&&dn===work.length;
+  h+=`<div class="card${all?' exdone':''}"><h2><span class="grow">${esc(ex.name)}${work.length?`<span class="setprog${all?' ok':''}">${all?'Complete · ':''}${dn}/${work.length} sets</span>`:''}</span><button class="link sm" data-act="howto" data-v="${e.exId}">▶ How to</button>${st?'':`<button class="link sm" data-act="warmups" data-e="${ei}">🔥 Warm-ups</button>`}<button class="link bad" data-act="rmex" data-e="${ei}" aria-label="Remove">✕</button></h2>
+  <div class="sm mut" style="margin-top:-6px">${st?`${esc(gLbl(ex.m))} · ${exKindLbl(ex)} · hold ${e.repMin} sec${side?' each side':''} · rest ${e.rest} s`:`${ex.m} · ${ex.eq} · target ${e.repMin}–${e.repMax} ${isTimed(ex)?'sec':'reps'} · rest ${Math.round(e.rest/60*10)/10} min`}</div>
+  ${st?`<div class="sugg"><div class="sm">${esc(sg.text)}</div></div>`:`<div class="sugg">${sg.w!=null?`<button type="button" class="suggfill" data-act="fillw" data-e="${ei}" data-w="${dispW(sg.w)}" data-r="${sg.reps||''}">Suggested: ${dispW(sg.w)} ${wu()}${sg.reps!=null?` × ${sg.reps}`:''}</button>`:sg.band?`<b>Suggested: ${esc(sg.band)} band</b>`:'<b>Suggested:</b>'}<div class="sm mut" style="margin:3px 0 0">${esc(sg.text)}</div></div>${ex.eq==='Bodyweight'||ex.eq==='Band'?'<div class="sm mut" style="margin:-2px 0 6px">Bodyweight/band move: leave the weight at 0 (or log any extra load) and chase more reps or a harder variation.</div>':''}`}
   <div class="setlist">`+
-  e.sets.map((s,si)=>{const p=s.warm?null:prev[wi];const lbl=s.warm?'Warm-up':('Set '+(++wi));
+  e.sets.map((s,si)=>{const p=s.warm?null:prev[wi];const lbl=s.warm?'Warm-up':side&&wi<2?(['Left side','Right side'][wi++]):('Set '+(++wi));
+   if(st)return`<div class="setrow stretchrow${s.done?' done':''}"><div class="setmeta"><div class="setlbl">${lbl}</div><div class="sm mut">${p?p.r+' s':'—'}</div></div>
+   <div class="setfields"><label><span>Hold (sec)</span><input type="number" inputmode="numeric" data-in="set" data-e="${ei}" data-s="${si}" data-k="r" value="${s.r!=null?s.r:''}" placeholder="${e.repMin}" aria-label="${lbl} hold seconds"></label></div>
+   <button class="btn sm holdbtn" data-act="hold" data-e="${ei}" data-s="${si}" aria-label="Start ${lbl} hold timer">▶ Timer</button>
+   <button class="chk" data-act="setdone" data-e="${ei}" data-s="${si}" aria-pressed="${s.done?'true':'false'}" aria-label="${s.done?'Undo '+lbl:'Mark '+lbl+' done'}">${s.done?'✓':''}</button></div>`;
    const phW=s.warm?'':(sg.w!=null?dispW(sg.w):'');const phR=s.warm?'':sg.reps;
    return`<div class="setrow${s.done?' done':''}${s.warm?' warm':''}"><div class="setmeta"><div class="setlbl">${lbl}</div><div class="sm mut">${p?dispW(p.w||0)+'×'+p.r:'—'}</div></div>
    <div class="setfields"><label><span>${wu()}</span><input type="number" inputmode="decimal" step="any" data-in="set" data-e="${ei}" data-s="${si}" data-k="w" value="${s.w!=null?dispW(s.w):''}" placeholder="${phW}" aria-label="${lbl} ${wu()}"></label>
@@ -1228,7 +1377,7 @@ function newSessionFrom(name,items,progId,dayIdx){
  const A={id:uid(),start:Date.now(),name,progId:progId||null,dayIdx:dayIdx==null?null:dayIdx,exs:[]};
  items.forEach(i=>A.exs.push(newSessEx(i.exId,i.sets,i.repMin,i.repMax,i.rest)));return A}
 function newSessEx(exId,n=3,repMin=8,repMax=12,rest){const ex=exById(exId);const sg=suggestNext(exId,repMin,repMax,n);
- return{exId,nSets:n,repMin,repMax,rest:rest||(ex.t==='c'?150:90),sets:Array.from({length:n},()=>({w:sg.w!=null?sg.w:null,r:null,rir:'',warm:false,done:false}))}}
+ return{exId,nSets:n,repMin,repMax,rest:rest||(isStretch(ex)?10:ex.t==='c'?150:90),sets:Array.from({length:n},()=>Object.assign({w:sg.w!=null?sg.w:null,r:null,rir:'',warm:false,done:false},isStretch(ex)?{hold:true}:{}))}}
 function finishSession(){const A=S.train.active;const exs=A.exs.map(e=>({exId:e.exId,repMin:e.repMin,repMax:e.repMax,sets:e.sets.filter(s=>s.done&&s.r>0)})).filter(e=>e.sets.length);
  if(!exs.length)return null;const prs=[];
  for(const e of exs){const b=bestOf(e.exId,A.start);const had=exHistory(e.exId).length>0;let be=null,bw=null;
@@ -1258,10 +1407,10 @@ function progSheet(){return sheetHd(PB.id&&S.train.programs.some(p=>p.id===PB.id
 // ----- Exercise library / picker
 let EXP=null;// picker context
 function exFilterHtml(){return`<input type="search" data-in="exq" placeholder="Search ${allEx().length} exercises…" value="${esc(U.exQ)}">
- <div class="chips" style="margin-top:8px"><button class="chip ${!U.exM?'on':''}" data-act="exm" data-v="">All muscles</button>${MUSCLES.map(m=>`<button class="chip ${U.exM===m?'on':''}" data-act="exm" data-v="${m}">${gLbl(m)}</button>`).join('')}</div>
- <div class="chips" style="margin:4px 0 10px"><button class="chip ${U.exHome?'on':''}" data-act="exhome">🏠 Fits my gear</button><button class="chip ${!U.exEq?'on':''}" data-act="exeq" data-v="">All equipment</button>${EQUIP.map(m=>`<button class="chip ${U.exEq===m?'on':''}" data-act="exeq" data-v="${m}">${m}</button>`).join('')}</div>`}
+ <div class="chips" style="margin-top:8px"><button class="chip ${!U.exM?'on':''}" data-act="exm" data-v="">All muscles</button>${MUSCLES.concat(STRETCH_GROUPS).map(m=>`<button class="chip ${U.exM===m?'on':''}" data-act="exm" data-v="${m}">${gLbl(m)}</button>`).join('')}</div>
+ <div class="chips" style="margin:4px 0 10px"><button class="chip ${U.exHome?'on':''}" data-act="exhome">🏠 Fits my gear</button><button class="chip ${!U.exEq?'on':''}" data-act="exeq" data-v="">All equipment</button>${EQUIP.concat('Stretch').map(m=>`<button class="chip ${U.exEq===m?'on':''}" data-act="exeq" data-v="${m}">${m}</button>`).join('')}</div>`}
 function exList(){const nz=x=>x.toLowerCase().replace(/[^a-z0-9]/g,''),q=nz(U.exQ);const arr=allEx().filter(e=>(!U.exM||e.m===U.exM)&&(!U.exEq||e.eq===U.exEq)&&(!U.exHome||homeFits(e,S.home.equip))&&(!q||nz(e.name).includes(q)));
- return arr.length?`<div class="card list">${arr.map(e=>{const b=bestOf(e.id);return`<div class="it" data-act="expick" data-v="${e.id}"><div class="grow"><div class="nm">${esc(e.name)} ${e.custom?'<span class="pill">custom</span>':''}</div><div class="sm mut">${gLbl(e.m)} · ${e.eq} · ${e.t==='c'?'compound':'isolation'}${homeReq(e)==='-'?' · gym':''}</div></div>${b.e1?`<span class="sm mut">e1RM ${dispW(b.e1)}</span>`:''}</div>`}).join('')}</div>`:'<div class="empty">No exercises match.</div>'}
+ return arr.length?`<div class="card list">${arr.map(e=>{const b=bestOf(e.id);return`<div class="it" data-act="expick" data-v="${e.id}"><div class="grow"><div class="nm">${esc(e.name)} ${e.custom?'<span class="pill">custom</span>':''}</div><div class="sm mut">${gLbl(e.m)} · ${e.eq} · ${exKindLbl(e)}${homeReq(e)==='-'?' · gym':''}</div></div>${b.e1?`<span class="sm mut">e1RM ${dispW(b.e1)}</span>`:''}</div>`}).join('')}</div>`:'<div class="empty">No exercises match.</div>'}
 function vExercises(){EXP=null;return`<button class="btn full" data-act="newex" style="margin-bottom:10px">＋ Custom exercise</button>${exFilterHtml()}<div id="exres">${exList()}</div>`}
 function exPickerSheet(){return sheetHd('Choose exercise')+`<button class="btn sm" data-act="newex" style="margin-bottom:8px">＋ Custom exercise</button>${exFilterHtml()}<div id="exres">${exList()}</div>`}
 function refreshEx(){const el=document.querySelectorAll('#exres');el.forEach(x=>x.innerHTML=exList())}
@@ -1271,7 +1420,7 @@ function customExSheet(){return sheetHd('Custom exercise')+`<div class="card"><l
  <label class="f"><span>Type</span><select data-in="cx" data-k="t"><option value="c" ${CX.t==='c'?'selected':''}>Compound (multi-joint)</option><option value="i" ${CX.t==='i'?'selected':''}>Isolation</option></select></label></div><button class="btn pri full" data-act="cxsave">Save exercise</button>`}
 function exDetailSheet(id){return()=>{const ex=exById(id);const H=exHistory(id);const b=bestOf(id);
  const pts=H.map(s=>[s.start,kg2u(Math.max(...workSets(s,id).map(x=>e1rm(x.w||0,x.r))))]);
- return sheetHd(esc(ex.name))+`<div class="sm mut" style="margin:-8px 0 10px">${ex.m} · ${ex.eq} · ${ex.t==='c'?'compound':'isolation'}${(SECONDARY[id]||[]).length?' · also '+SECONDARY[id].join(', '):''}<br>${homeReq(ex)==='-'?'Gym equipment (not used in home workouts)':'Home gear: '+esc(homeNeeds(ex))}</div>
+ return sheetHd(esc(ex.name))+`<div class="sm mut" style="margin:-8px 0 10px">${isStretch(ex)?gLbl(ex.m):ex.m} · ${ex.eq} · ${exKindLbl(ex)}${(SECONDARY[id]||[]).length?' · also '+SECONDARY[id].join(', '):''}<br>${homeReq(ex)==='-'?'Gym equipment (not used in home workouts)':'Home gear: '+esc(homeNeeds(ex))}</div>
  <button class="btn full" data-act="howto" data-v="${id}" style="margin-bottom:12px">▶ How to do it: form cues, muscles &amp; demo video</button>
  <div class="grid4" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px"><div class="stat"><b>${b.e1?dispW(b.e1):'—'}</b><span>best e1RM ${wu()}</span></div><div class="stat"><b>${b.w?dispW(b.w):'—'}</b><span>heaviest ${wu()}</span></div><div class="stat"><b>${H.length}</b><span>sessions</span></div></div>
  <div class="card"><h2>Estimated 1RM</h2>${pts.length?lineChart({series:[{pts,color:'var(--ac)',dots:true}],xFmt:x=>fmtShort(dkey(new Date(x)))}):'<div class="empty">Log this exercise to see progress.</div>'}</div>
@@ -1307,21 +1456,25 @@ function vProgress(){const wk=addDays(weekStart(today()),7*U.volOff);const m=wee
 let restAlerted=false;
 function startRest(sec){S.train.rest={end:Date.now()+sec*1000,total:sec};restAlerted=false;save();updateRest()}
 function beep(){try{const C=new (window.AudioContext||window.webkitAudioContext)();[0,0.25,0.5].forEach(t=>{const o=C.createOscillator(),g=C.createGain();o.frequency.value=880;o.connect(g);g.connect(C.destination);g.gain.setValueAtTime(0.2,C.currentTime+t);g.gain.exponentialRampToValueAtTime(0.001,C.currentTime+t+0.2);o.start(C.currentTime+t);o.stop(C.currentTime+t+0.22)})}catch(e){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
-function updateRest(){const R=S.train.rest,bar=$('#restbar');if(!R){bar.style.display='none';return}
- const left=Math.ceil((R.end-Date.now())/1000);if(left<=-3){S.train.rest=null;save();bar.style.display='none';return}
+function completeHold(R){const A=S.train.active;const e=A&&A.exs[R.hold.e],s=e&&e.sets[R.hold.s];S.train.rest=null;
+ if(s&&!s.done){if(!(s.r>0))s.r=R.total;s.done=true;s.hold=true;save();render();beep();startRest(e.rest);toast('Hold complete. Set checked off.')}else{save();updateRest()}}
+function updateRest(){const R=S.train.rest,bar=$('#restbar');if(!R){bar.style.display='none';bar.classList.remove('hold');return}
+ const left=Math.ceil((R.end-Date.now())/1000);if(R.hold&&left<=0){completeHold(R);return}
+ bar.classList.toggle('hold',!!R.hold);const ic=$('#restic');if(ic)ic.textContent=R.hold?'🧘':'⏱';const sk=$('#restskipb');if(sk)sk.textContent=R.hold?'Stop':'Skip';
+ if(left<=-3){S.train.rest=null;save();bar.style.display='none';return}
  bar.style.display='flex';const l=Math.max(0,left);$('#restt').textContent=Math.floor(l/60)+':'+String(l%60).padStart(2,'0');$('#restp').style.width=(100*(1-Math.max(0,R.end-Date.now())/(R.total*1000)))+'%';
  if(left<=0&&!restAlerted){restAlerted=true;beep();$('#restt').textContent='Go!'}}
 setInterval(()=>{updateRest();const el=$('#elapsed');if(el&&S.train.active)el.textContent=fmtDur(Date.now()-S.train.active.start)},500);
 
 // ===== Suggested workouts + exercise how-to (cues, muscles, demo video)
-const HOWTO=(()=>{const o={};HOWTO_TXT.split('\n').forEach(l=>{const [id,m,c]=l.split('|');o[id]={muscles:m,cues:c.split('^')}});return o})();
+const HOWTO=(()=>{const o={};(HOWTO_TXT+'\n'+STRETCH_HOWTO).split('\n').forEach(l=>{const [id,m,c]=l.split('|');o[id]={muscles:m,cues:c.split('^')}});return o})();
 const ytSearch=name=>'https://www.youtube.com/results?search_query='+encodeURIComponent(name.replace(/\s*\(.*?\)/,'')+' exercise proper form');
 function howtoFor(id){const ex=exById(id);const h=HOWTO[id];const v=HOWTO_VIDEOS[id];
  return{name:ex.name,muscles:h?h.muscles:ex.m+((SECONDARY[id]||[]).length?' · '+SECONDARY[id].join(' · '):''),cues:h?h.cues:[],video:v?{id:v[0],ch:v[1],title:v[2]}:null,search:ytSearch(ex.name)}}
 // Exercises with a reviewed Grok Imagine form clip in pwa/clips/<id>.mp4 (cached by the SW on first play, not precached).
-const CLIPS=new Set(["ab-wheel-rollout", "archer-pull-up", "archer-push-up", "arnold-press", "assisted-dip", "assisted-pull-up", "b-stance-romanian-deadlift", "back-extension", "back-squat", "band-assisted-pull-up", "band-chest-fly", "band-chest-press", "band-curl", "band-face-pull", "band-hammer-curl", "band-lat-pulldown", "band-lateral-raise", "band-leg-curl", "band-overhead-press", "band-overhead-triceps-extension", "band-pull-apart", "band-pushdown", "band-reverse-curl", "band-row", "band-wrist-extension", "banded-calf-raise", "banded-good-morning", "banded-lateral-walk", "banded-push-up", "banded-straight-arm-pulldown", "barbell-21s", "barbell-bench-press", "barbell-curl", "barbell-floor-press", "barbell-glute-bridge", "barbell-high-pull", "barbell-hip-thrust", "barbell-lunge", "barbell-row", "barbell-shrug", "barbell-standing-calf-raise", "barbell-wrist-curl", "bayesian-cable-curl", "behind-the-back-wrist-curl", "belt-squat", "bench-dip", "bicycle-crunch", "bird-dog", "bodyweight-calf-raise", "bodyweight-good-morning", "bodyweight-single-leg-rdl", "bodyweight-skull-crusher", "bodyweight-split-squat", "bodyweight-squat", "bodyweight-step-up", "bottoms-up-kettlebell-press", "box-jump", "box-squat", "bradford-press", "bulgarian-split-squat", "cable-chest-press", "cable-crossover", "cable-crunch", "cable-curl", "cable-external-rotation", "cable-front-raise", "cable-glute-kickback", "cable-hip-abduction", "cable-kickback", "cable-lateral-raise", "cable-leg-curl", "cable-preacher-curl", "cable-pull-through", "cable-rear-delt-fly", "cable-romanian-deadlift", "cable-upright-row", "cable-woodchop", "cable-wrist-curl", "cable-y-raise", "chest-dip", "chest-supported-dumbbell-row", "chest-supported-t-bar-row", "chin-up", "clamshell", "clap-push-up", "close-grip-bench-press", "close-grip-lat-pulldown", "close-grip-push-up", "concentration-curl", "cossack-squat", "cross-body-cable-extension", "cross-body-hammer-curl", "crunch", "cuban-press", "curtsy-lunge", "cyclist-squat", "dead-bug", "dead-hang-seconds", "deadlift", "decline-barbell-bench-press", "decline-dumbbell-fly", "decline-dumbbell-press", "decline-push-up", "decline-sit-up", "deficit-deadlift", "deficit-push-up", "diamond-push-up", "donkey-calf-raise", "donkey-kick", "double-kettlebell-front-squat", "drag-curl", "dragon-flag", "dumbbell-bench-press", "dumbbell-bent-over-row", "dumbbell-curl", "dumbbell-deadlift", "dumbbell-floor-press", "dumbbell-fly", "dumbbell-front-raise", "dumbbell-hip-thrust", "dumbbell-kickback", "dumbbell-lateral-lunge", "dumbbell-lateral-raise", "dumbbell-leg-curl", "dumbbell-preacher-curl", "dumbbell-pronation-supination", "dumbbell-pullover", "dumbbell-rear-delt-fly", "dumbbell-rear-delt-row", "dumbbell-reverse-lunge", "dumbbell-romanian-deadlift", "dumbbell-shrug", "dumbbell-side-bend", "dumbbell-split-squat", "dumbbell-squat", "dumbbell-squeeze-press", "dumbbell-step-up", "dumbbell-sumo-squat", "dumbbell-upright-row", "dumbbell-wrist-curl", "elevated-pike-push-up", "ez-bar-curl", "ez-bar-preacher-curl", "face-pull", "farmer-s-carry", "finger-curl", "fire-hydrant", "flutter-kicks", "frog-pump", "front-squat", "glute-bridge", "glute-ham-raise", "glute-kickback-machine", "goblet-squat", "good-morning", "hack-squat", "hammer-curl", "hamstring-bridge", "hamstring-walkout", "hand-release-push-up", "handstand-push-up", "hanging-knee-raise", "hanging-leg-raise", "hanging-windshield-wiper", "high-cable-curl", "high-row-machine", "hindu-push-up", "hip-abduction-machine", "hip-adduction-machine", "hollow-body-hold-seconds", "incline-barbell-bench-press", "incline-cable-fly", "incline-dumbbell-curl", "incline-dumbbell-fly", "incline-dumbbell-press", "incline-hammer-curl", "incline-machine-press", "incline-push-up", "incline-skull-crusher", "incline-y-raise", "inverted-row", "isometric-towel-curl-seconds", "jm-press", "jump-squat", "jumping-lunge", "kettlebell-curl", "kettlebell-deadlift", "kettlebell-floor-press", "kettlebell-gorilla-row", "kettlebell-halo", "kettlebell-high-pull", "kettlebell-overhead-press", "kettlebell-swing", "kettlebell-windmill", "kneeling-push-up", "kroc-row", "landmine-press", "landmine-rotation", "landmine-squat", "landmine-squeeze-press", "lat-pulldown", "lateral-step-up", "lean-away-lateral-raise", "leg-extension", "leg-press", "leg-press-calf-raise", "low-to-high-cable-fly", "lu-raise", "lying-cable-curl", "lying-dumbbell-triceps-extension", "lying-leg-curl", "lying-leg-raise", "machine-chest-press", "machine-crunch", "machine-dip", "machine-hip-thrust", "machine-lateral-raise", "machine-pullover", "machine-row", "machine-shoulder-press", "machine-triceps-extension", "meadows-row", "monster-walk", "mountain-climber", "muscle-up", "neutral-grip-pull-up", "nordic-curl", "overhead-cable-triceps-extension", "overhead-dumbbell-triceps-extension", "overhead-press", "overhead-squat", "pallof-press", "pause-squat", "paused-bench-press", "pec-deck", "pendlay-row", "pendulum-squat", "pike-push-up", "pike-shoulder-tap", "pistol-squat", "plank-seconds", "plank-up-down", "pogo-hop", "power-clean", "preacher-curl", "prone-cobra-hold-seconds", "prone-y-t-w-raise", "pseudo-planche-push-up", "pull-up", "push-press", "push-up", "rack-pull", "renegade-row", "reverse-barbell-curl", "reverse-cable-curl", "reverse-crunch", "reverse-grip-bench-press", "reverse-grip-lat-pulldown", "reverse-grip-pushdown", "reverse-hyperextension", "reverse-lunge", "reverse-nordic", "reverse-pec-deck", "reverse-snow-angel", "reverse-wrist-curl", "ring-dip", "ring-push-up", "romanian-deadlift", "rope-hammer-curl", "rope-pushdown", "russian-twist", "safety-bar-squat", "scapular-pull-up", "seal-row", "seated-banded-hip-abduction", "seated-barbell-overhead-press", "seated-cable-row", "seated-calf-raise", "seated-dumbbell-calf-raise", "seated-dumbbell-shoulder-press", "seated-ez-bar-overhead-extension", "seated-good-morning", "seated-leg-curl", "shrimp-squat", "side-lying-external-rotation", "side-lying-hip-abduction", "side-plank-seconds", "single-arm-cable-row", "single-arm-dumbbell-bench-press", "single-arm-dumbbell-row", "single-arm-lat-pulldown", "single-arm-overhead-dumbbell-extension", "single-leg-calf-raise", "single-leg-dumbbell-calf-raise", "single-leg-glute-bridge", "single-leg-hip-thrust", "single-leg-romanian-deadlift", "sissy-squat", "sit-up", "skater-squat", "skull-crusher", "slider-leg-curl", "smith-machine-bench-press", "smith-machine-calf-raise", "smith-machine-incline-press", "smith-machine-overhead-press", "smith-machine-row", "smith-machine-squat", "snatch-grip-deadlift", "spanish-squat", "sphinx-push-up", "spider-curl", "spiderman-push-up", "stability-ball-crunch", "stability-ball-leg-curl", "standing-calf-raise", "standing-leg-curl", "stiff-leg-deadlift", "straight-arm-pulldown", "suitcase-carry", "sumo-deadlift", "superman", "t-bar-row", "table-row", "tate-press", "terminal-knee-extension", "tibialis-raise", "toes-to-bar", "trap-bar-deadlift", "triceps-dip", "triceps-pushdown", "trx-biceps-curl", "trx-row", "turkish-get-up", "underhand-table-row", "upright-row", "v-squat-machine", "v-up", "waiter-curl", "waiter-s-walk", "walking-lunge", "wall-sit-seconds", "wide-push-up", "yates-row", "z-press", "zercher-squat", "zottman-curl"]);
+const CLIPS=new Set(["ab-wheel-rollout", "ankle-circles", "archer-pull-up", "archer-push-up", "arm-circles", "arnold-press", "assisted-dip", "assisted-pull-up", "b-stance-romanian-deadlift", "back-extension", "back-squat", "band-assisted-pull-up", "band-chest-fly", "band-chest-press", "band-curl", "band-face-pull", "band-hammer-curl", "band-lat-pulldown", "band-lateral-raise", "band-leg-curl", "band-overhead-press", "band-overhead-triceps-extension", "band-pull-apart", "band-pushdown", "band-reverse-curl", "band-row", "band-shoulder-pass-through", "band-wrist-extension", "banded-calf-raise", "banded-good-morning", "banded-lateral-walk", "banded-push-up", "banded-straight-arm-pulldown", "barbell-21s", "barbell-bench-press", "barbell-curl", "barbell-floor-press", "barbell-glute-bridge", "barbell-high-pull", "barbell-hip-thrust", "barbell-lunge", "barbell-row", "barbell-shrug", "barbell-standing-calf-raise", "barbell-wrist-curl", "bayesian-cable-curl", "behind-the-back-wrist-curl", "belt-squat", "bench-dip", "bicycle-crunch", "bird-dog", "bodyweight-calf-raise", "bodyweight-good-morning", "bodyweight-single-leg-rdl", "bodyweight-skull-crusher", "bodyweight-split-squat", "bodyweight-squat", "bodyweight-step-up", "bottoms-up-kettlebell-press", "box-jump", "box-squat", "bradford-press", "bulgarian-split-squat", "butterfly-stretch", "cable-chest-press", "cable-crossover", "cable-crunch", "cable-curl", "cable-external-rotation", "cable-front-raise", "cable-glute-kickback", "cable-hip-abduction", "cable-kickback", "cable-lateral-raise", "cable-leg-curl", "cable-preacher-curl", "cable-pull-through", "cable-rear-delt-fly", "cable-romanian-deadlift", "cable-upright-row", "cable-woodchop", "cable-wrist-curl", "cable-y-raise", "chair-hip-flexor-stretch", "chest-dip", "chest-supported-dumbbell-row", "chest-supported-t-bar-row", "child-s-pose-with-reach", "chin-up", "clamshell", "clap-push-up", "clasped-hands-chest-opener", "close-grip-bench-press", "close-grip-lat-pulldown", "close-grip-push-up", "concentration-curl", "cossack-squat", "couch-stretch-wall", "cross-body-cable-extension", "cross-body-hammer-curl", "cross-body-shoulder-stretch", "crunch", "cuban-press", "curtsy-lunge", "cyclist-squat", "dead-bug", "dead-hang-seconds", "deadlift", "decline-barbell-bench-press", "decline-dumbbell-fly", "decline-dumbbell-press", "decline-push-up", "decline-sit-up", "deep-squat-hold", "deficit-deadlift", "deficit-push-up", "diamond-push-up", "donkey-calf-raise", "donkey-kick", "doorway-chest-stretch", "double-kettlebell-front-squat", "downward-dog", "drag-curl", "dragon-flag", "dumbbell-bench-press", "dumbbell-bent-over-row", "dumbbell-curl", "dumbbell-deadlift", "dumbbell-floor-press", "dumbbell-fly", "dumbbell-front-raise", "dumbbell-hip-thrust", "dumbbell-kickback", "dumbbell-lateral-lunge", "dumbbell-lateral-raise", "dumbbell-leg-curl", "dumbbell-preacher-curl", "dumbbell-pronation-supination", "dumbbell-pullover", "dumbbell-rear-delt-fly", "dumbbell-rear-delt-row", "dumbbell-reverse-lunge", "dumbbell-romanian-deadlift", "dumbbell-shrug", "dumbbell-side-bend", "dumbbell-split-squat", "dumbbell-squat", "dumbbell-squeeze-press", "dumbbell-step-up", "dumbbell-sumo-squat", "dumbbell-upright-row", "dumbbell-wrist-curl", "elevated-pike-push-up", "ez-bar-curl", "ez-bar-preacher-curl", "face-pull", "farmer-s-carry", "finger-curl", "finger-extension-stretch", "fire-hydrant", "flutter-kicks", "frog-pump", "front-squat", "glute-bridge", "glute-ham-raise", "glute-kickback-machine", "goblet-squat", "good-morning", "hack-squat", "half-kneeling-hip-flexor-stretch", "hammer-curl", "hamstring-bridge", "hamstring-walkout", "hand-release-push-up", "handstand-push-up", "hanging-knee-raise", "hanging-leg-raise", "hanging-windshield-wiper", "high-cable-curl", "high-row-machine", "hindu-push-up", "hip-abduction-machine", "hip-adduction-machine", "hollow-body-hold-seconds", "incline-barbell-bench-press", "incline-cable-fly", "incline-dumbbell-curl", "incline-dumbbell-fly", "incline-dumbbell-press", "incline-hammer-curl", "incline-machine-press", "incline-push-up", "incline-skull-crusher", "incline-y-raise", "inverted-row", "isometric-towel-curl-seconds", "jm-press", "jump-squat", "jumping-lunge", "kettlebell-curl", "kettlebell-deadlift", "kettlebell-floor-press", "kettlebell-gorilla-row", "kettlebell-halo", "kettlebell-high-pull", "kettlebell-overhead-press", "kettlebell-swing", "kettlebell-windmill", "knee-to-chest-stretch", "kneeling-bench-lat-stretch", "kneeling-push-up", "kroc-row", "landmine-press", "landmine-rotation", "landmine-squat", "landmine-squeeze-press", "lat-pulldown", "lateral-step-up", "lean-away-lateral-raise", "leg-extension", "leg-press", "leg-press-calf-raise", "low-to-high-cable-fly", "lu-raise", "lying-cable-curl", "lying-dumbbell-triceps-extension", "lying-figure-4-stretch", "lying-hamstring-stretch-towel", "lying-leg-curl", "lying-leg-raise", "machine-chest-press", "machine-crunch", "machine-dip", "machine-hip-thrust", "machine-lateral-raise", "machine-pullover", "machine-row", "machine-shoulder-press", "machine-triceps-extension", "meadows-row", "monster-walk", "mountain-climber", "muscle-up", "neutral-grip-pull-up", "nordic-curl", "overhead-cable-triceps-extension", "overhead-dumbbell-triceps-extension", "overhead-press", "overhead-squat", "overhead-triceps-stretch", "pallof-press", "pause-squat", "paused-bench-press", "pec-deck", "pendlay-row", "pendulum-squat", "pigeon-pose", "pike-push-up", "pike-shoulder-tap", "pistol-squat", "plank-seconds", "plank-up-down", "pogo-hop", "power-clean", "prayer-stretch", "preacher-curl", "prone-cobra-hold-seconds", "prone-y-t-w-raise", "pseudo-planche-push-up", "pull-up", "push-press", "push-up", "quadruped-wrist-stretch", "rack-pull", "renegade-row", "reverse-barbell-curl", "reverse-cable-curl", "reverse-crunch", "reverse-grip-bench-press", "reverse-grip-lat-pulldown", "reverse-grip-pushdown", "reverse-hyperextension", "reverse-lunge", "reverse-nordic", "reverse-pec-deck", "reverse-prayer-stretch", "reverse-snow-angel", "reverse-wrist-curl", "ring-dip", "ring-push-up", "romanian-deadlift", "rope-hammer-curl", "rope-pushdown", "russian-twist", "safety-bar-squat", "scapular-pull-up", "seal-row", "seated-banded-hip-abduction", "seated-barbell-overhead-press", "seated-cable-row", "seated-calf-raise", "seated-dumbbell-calf-raise", "seated-dumbbell-shoulder-press", "seated-ez-bar-overhead-extension", "seated-figure-4-stretch-chair", "seated-forward-fold", "seated-good-morning", "seated-leg-curl", "seated-straddle-stretch", "shrimp-squat", "side-lunge-stretch", "side-lying-external-rotation", "side-lying-hip-abduction", "side-plank-seconds", "single-arm-cable-row", "single-arm-dumbbell-bench-press", "single-arm-dumbbell-row", "single-arm-lat-pulldown", "single-arm-overhead-dumbbell-extension", "single-leg-calf-raise", "single-leg-dumbbell-calf-raise", "single-leg-glute-bridge", "single-leg-hip-thrust", "single-leg-romanian-deadlift", "sissy-squat", "sit-up", "skater-squat", "skull-crusher", "sleeper-shoulder-stretch", "slider-leg-curl", "smith-machine-bench-press", "smith-machine-calf-raise", "smith-machine-incline-press", "smith-machine-overhead-press", "smith-machine-row", "smith-machine-squat", "snatch-grip-deadlift", "soleus-wall-stretch", "spanish-squat", "sphinx-push-up", "spider-curl", "spiderman-push-up", "stability-ball-crunch", "stability-ball-leg-curl", "standing-calf-raise", "standing-hamstring-stretch", "standing-it-band-stretch", "standing-leg-curl", "standing-leg-swings", "standing-quad-stretch", "stiff-leg-deadlift", "straight-arm-pulldown", "suitcase-carry", "sumo-deadlift", "superman", "supine-twist", "t-bar-row", "table-row", "tate-press", "terminal-knee-extension", "thread-the-needle-stretch", "tibialis-raise", "toes-to-bar", "trap-bar-deadlift", "triceps-dip", "triceps-pushdown", "trx-biceps-curl", "trx-row", "turkish-get-up", "underhand-table-row", "upper-trap-stretch", "upright-row", "v-squat-machine", "v-up", "waiter-curl", "waiter-s-walk", "walking-lunge", "wall-angels", "wall-biceps-stretch", "wall-calf-stretch", "wall-chest-stretch-one-arm", "wall-sit-seconds", "wide-push-up", "world-s-greatest-stretch", "wrist-circles", "wrist-extensor-stretch", "wrist-flexor-stretch", "yates-row", "z-press", "zercher-squat", "zottman-curl"]);
 // Best-effort clips (best existing take, not fully verified): shown with an "Approximate demo" note and a coach-video toggle.
-const APPROX=new Set(["ab-wheel-rollout", "archer-pull-up", "band-leg-curl", "band-pushdown", "band-reverse-curl", "band-wrist-extension", "banded-calf-raise", "banded-lateral-walk", "barbell-21s", "barbell-shrug", "barbell-wrist-curl", "bayesian-cable-curl", "behind-the-back-wrist-curl", "bodyweight-calf-raise", "bodyweight-split-squat", "bottoms-up-kettlebell-press", "bradford-press", "cable-external-rotation", "cable-wrist-curl", "clamshell", "close-grip-push-up", "cossack-squat", "cross-body-cable-extension", "curtsy-lunge", "cyclist-squat", "decline-barbell-bench-press", "decline-dumbbell-fly", "decline-sit-up", "donkey-calf-raise", "dragon-flag", "dumbbell-rear-delt-row", "dumbbell-split-squat", "finger-curl", "fire-hydrant", "good-morning", "hamstring-bridge", "hamstring-walkout", "hand-release-push-up", "handstand-push-up", "hanging-knee-raise", "hanging-windshield-wiper", "hip-abduction-machine", "hip-adduction-machine", "incline-skull-crusher", "incline-y-raise", "isometric-towel-curl-seconds", "jm-press", "jumping-lunge", "kettlebell-halo", "kettlebell-high-pull", "landmine-rotation", "leg-press-calf-raise", "lying-cable-curl", "machine-crunch", "machine-dip", "machine-hip-thrust", "machine-lateral-raise", "machine-triceps-extension", "monster-walk", "neutral-grip-pull-up", "nordic-curl", "overhead-squat", "pendlay-row", "pendulum-squat", "plank-up-down", "pogo-hop", "prone-cobra-hold-seconds", "rack-pull", "reverse-cable-curl", "reverse-grip-bench-press", "reverse-grip-lat-pulldown", "reverse-grip-pushdown", "reverse-wrist-curl", "rope-pushdown", "safety-bar-squat", "scapular-pull-up", "seated-banded-hip-abduction", "seated-calf-raise", "seated-dumbbell-calf-raise", "seated-good-morning", "shrimp-squat", "side-plank-seconds", "single-leg-calf-raise", "single-leg-dumbbell-calf-raise", "single-leg-hip-thrust", "sissy-squat", "skater-squat", "skull-crusher", "slider-leg-curl", "smith-machine-incline-press", "smith-machine-squat", "spanish-squat", "sphinx-push-up", "spider-curl", "stability-ball-leg-curl", "standing-calf-raise", "suitcase-carry", "tate-press", "terminal-knee-extension", "tibialis-raise", "underhand-table-row", "wall-sit-seconds", "yates-row", "zercher-squat", "zottman-curl"]);
+const APPROX=new Set(["ab-wheel-rollout", "archer-pull-up", "band-leg-curl", "band-pushdown", "band-reverse-curl", "band-wrist-extension", "banded-calf-raise", "banded-lateral-walk", "barbell-21s", "barbell-shrug", "barbell-wrist-curl", "bayesian-cable-curl", "behind-the-back-wrist-curl", "bodyweight-calf-raise", "bodyweight-split-squat", "bottoms-up-kettlebell-press", "bradford-press", "butterfly-stretch", "cable-external-rotation", "cable-wrist-curl", "chair-hip-flexor-stretch", "clamshell", "clasped-hands-chest-opener", "close-grip-push-up", "cossack-squat", "cross-body-cable-extension", "curtsy-lunge", "cyclist-squat", "decline-barbell-bench-press", "decline-dumbbell-fly", "decline-sit-up", "donkey-calf-raise", "doorway-chest-stretch", "dragon-flag", "dumbbell-rear-delt-row", "dumbbell-split-squat", "finger-curl", "finger-extension-stretch", "fire-hydrant", "good-morning", "hamstring-bridge", "hamstring-walkout", "hand-release-push-up", "handstand-push-up", "hanging-knee-raise", "hanging-windshield-wiper", "hip-abduction-machine", "hip-adduction-machine", "incline-skull-crusher", "incline-y-raise", "isometric-towel-curl-seconds", "jm-press", "jumping-lunge", "kettlebell-halo", "kettlebell-high-pull", "kneeling-bench-lat-stretch", "landmine-rotation", "leg-press-calf-raise", "lying-cable-curl", "lying-figure-4-stretch", "machine-crunch", "machine-dip", "machine-hip-thrust", "machine-lateral-raise", "machine-triceps-extension", "monster-walk", "neutral-grip-pull-up", "nordic-curl", "overhead-squat", "pendlay-row", "pendulum-squat", "pigeon-pose", "plank-up-down", "pogo-hop", "prone-cobra-hold-seconds", "quadruped-wrist-stretch", "rack-pull", "reverse-cable-curl", "reverse-grip-bench-press", "reverse-grip-lat-pulldown", "reverse-grip-pushdown", "reverse-prayer-stretch", "reverse-wrist-curl", "rope-pushdown", "safety-bar-squat", "scapular-pull-up", "seated-banded-hip-abduction", "seated-calf-raise", "seated-dumbbell-calf-raise", "seated-good-morning", "shrimp-squat", "side-plank-seconds", "single-leg-calf-raise", "single-leg-dumbbell-calf-raise", "single-leg-hip-thrust", "sissy-squat", "skater-squat", "skull-crusher", "sleeper-shoulder-stretch", "slider-leg-curl", "smith-machine-incline-press", "smith-machine-squat", "soleus-wall-stretch", "spanish-squat", "sphinx-push-up", "spider-curl", "stability-ball-leg-curl", "standing-calf-raise", "suitcase-carry", "tate-press", "terminal-knee-extension", "tibialis-raise", "underhand-table-row", "wall-angels", "wall-sit-seconds", "wrist-extensor-stretch", "wrist-flexor-stretch", "yates-row", "zercher-squat", "zottman-curl"]);
 const clipUrl=id=>`clips/${id}.mp4`;
 const ytEmbed=id=>`https://www.youtube-nocookie.com/embed/${id}?playsinline=1&rel=0&modestbranding=1`;
 // Suggested programs: [exerciseId, sets, repMin, repMax, rest seconds]
@@ -1365,14 +1518,14 @@ function ytBlock(h,online){return online?`<div class="vidbox"><iframe src="${ytE
   :`<div class="vidbox off"><div><div style="font-size:28px">📶</div><b>Video needs internet</b><div class="sm mut">Connect to watch the demo. The cues below work offline.</div></div></div>`}
 function howtoSheet(id){return()=>{const h=howtoFor(id);const ex=exById(id);const online=navigator.onLine!==false;
  let vid,credit='';
- const apx=APPROX.has(id)&&!!h.video,coach=apx&&!!(U.aclip&&U.aclip[id]);
- const tog=apx?`<button class="btn sm" style="margin-top:8px" data-act="coachvid" data-v="${id}">${coach?'▶ Show demo clip':'▶ Watch coach video'}</button>`:'';
+ const apx=APPROX.has(id),hasCoach=apx&&!!h.video,coach=hasCoach&&!!(U.aclip&&U.aclip[id]);
+ const tog=hasCoach?`<button class="btn sm" style="margin-top:8px" data-act="coachvid" data-v="${id}">${coach?'▶ Show demo clip':'▶ Watch coach video'}</button>`:'';
  if(coach){vid=ytBlock(h,online)+tog;credit=`<div class="sm mut c">Video: ${esc(h.video.ch)} on YouTube (privacy-enhanced embed).</div>`}
  else if(CLIPS.has(id)){vid=`<div class="vidbox clip"><video src="${clipUrl(id)}" autoplay muted loop playsinline disablepictureinpicture preload="auto" aria-label="Form demo: ${esc(h.name)}" onerror="clipFail(this)"></video></div>
   <div class="sm mut" style="margin:6px 0 0">▶ Form demo · ${esc(h.name)} · loops silently</div>`+(apx?`<div class="apx sm mut">Best-effort demo · follow the form cues</div>`+tog:'');credit=apx?`<div class="sm mut c">Demo clip: AI-generated (Grok Imagine). Best available take, not fully verified against the cues.</div>`:`<div class="sm mut c">Demo clip: AI-generated (Grok Imagine) and checked against the cues above.</div>`}
  else if(h.video){vid=ytBlock(h,online);credit=`<div class="sm mut c">Video: ${esc(h.video.ch)} on YouTube (privacy-enhanced embed).</div>`}
  else vid=`<div class="vidbox off"><div><div style="font-size:28px">🔎</div><b>No verified demo yet</b><div class="sm mut" style="margin-bottom:8px">Find a demo on YouTube instead.</div><a class="btn sm" href="${h.search}" target="_blank" rel="noopener">Search YouTube for “${esc(h.name.replace(/\s*\(.*?\)/,''))}”</a></div></div>`;
- return sheetHd('How to: '+esc(h.name))+`<div class="sm mut" style="margin:-8px 0 10px">${esc(ex.eq)} · ${ex.t==='c'?'compound':'isolation'}</div>${vid}
+ return sheetHd('How to: '+esc(h.name))+`<div class="sm mut" style="margin:-8px 0 10px">${isStretch(ex)?esc(gLbl(ex.m)):esc(ex.eq)} · ${exKindLbl(ex)}${isStretch(ex)?(STRETCH_SIDE.has(id)?' · hold each side':' · hold'):''}</div>${vid}
  <div class="card" style="margin-top:12px"><h2>💪 Muscles worked</h2><div>${esc(h.muscles)}</div></div>
  <div class="card"><h2>✅ Form cues</h2>${h.cues.length?`<ol class="cues">${h.cues.map(c=>`<li>${esc(c)}</li>`).join('')}</ol>`:`<div class="sm mut">No cues for custom exercises. Use the YouTube search above.</div>`}</div>
  ${credit}`}}
@@ -1388,10 +1541,10 @@ function draftCard(d){const items=d.items;const n=items.length;
  return`<div class="card draft" id="draft"><h2><span class="grow">${esc(d.name)}</span><span class="sm mut">~${itemMinutes(items)} min · ${n} exercises</span></h2>
  ${(d.notes||[]).map(x=>`<div class="note">💡 ${esc(x)}</div>`).join('')}
  <div class="list">${items.map((it,i)=>{const ex=exById(it.exId);return`<div class="it gx" style="cursor:default"><span class="num">${i+1}</span><div class="grow"><div class="nm" style="white-space:normal">${esc(ex.name)}</div>
-  <div class="sm mut">${it.sets} × ${it.repMin}–${it.repMax} ${isTimed(ex)?'sec':'reps'} · rest ${restLbl(it.rest)} · ${esc(ex.eq)} · ${esc(gLbl(ex.m))}</div></div>
+  <div class="sm mut">${isStretch(ex)?`${it.sets} × ${it.repMin} s hold${STRETCH_SIDE.has(ex.id)?' (left, right)':''} · ${esc(gLbl(ex.m))}`:`${it.sets} × ${it.repMin}–${it.repMax} ${isTimed(ex)?'sec':'reps'} · rest ${restLbl(it.rest)} · ${esc(ex.eq)} · ${esc(gLbl(ex.m))}`}</div></div>
   <button class="iconbtn sm" data-act="howto" data-v="${ex.id}" aria-label="How to: ${esc(ex.name)}" title="How to">▶</button><button class="iconbtn sm" data-act="dswap" data-i="${i}" aria-label="Swap ${esc(ex.name)}" title="Swap">🔄</button><button class="iconbtn sm" data-act="drm" data-i="${i}" aria-label="Remove ${esc(ex.name)}" title="Remove">✕</button></div>`}).join('')}</div>
  <div class="row" style="margin:8px 0"><button class="btn grow" data-act="reroll">🎲 Reroll all</button><button class="btn grow" data-act="dadd">＋ Add exercise</button></div>
- <div class="row"><button class="btn grow" data-act="dsave">☆ Save</button><button class="btn pri grow" data-act="dstart">▶ Start workout</button></div>
+ <div class="row"><button class="btn grow" data-act="dsave">☆ Save workout</button><button class="btn pri grow" data-act="dstart">▶ Start workout</button></div>
  <div class="sm mut c" style="margin-top:8px">Tap ▶ for the form video, 🔄 to swap a move. Sets are logged the same way as always.</div></div>`}
 function vBuilder(){const H=S.home,own=H.equip,d=H.draft,cnt=builderCounts();
  const sel=GROUPS.filter(g=>H.muscles.includes(g));const total=sel.reduce((a,g)=>a+cnt[g],0);
@@ -1415,11 +1568,11 @@ function runGen(){const H=S.home;const r=genWorkout({muscles:H.muscles,equip:H.e
 function swapSheet(){const d=S.home.draft;if(!d||!U.swap)return sheetHd('Swap exercise')+'<div class="empty">Nothing to swap.</div>';const it=d.items[U.swap.i];if(!it)return sheetHd('Swap exercise')+'<div class="empty">Nothing to swap.</div>';
  const ex=exById(it.exId);const opts=swapOptions(d.items,U.swap.i,gearOwn()).sort((a,b)=>b.w-a.w||a.e.name.localeCompare(b.e.name));
  return sheetHd('Swap exercise')+`<div class="sm mut" style="margin:-8px 0 10px">Replacing <b>${esc(ex.name)}</b> (${esc(gLbl(it.g||ex.m))}). Only moves that fit your gear are listed.</div>
- ${opts.length?`<button class="btn pri full" data-act="drand" style="margin-bottom:10px">🎲 Surprise me</button><div class="card list">${opts.map(o=>`<div class="it" data-act="dpick" data-v="${o.e.id}"><div class="grow"><div class="nm">${esc(o.e.name)}</div><div class="sm mut">${esc(o.e.eq)} · ${o.e.t==='c'?'compound':'isolation'}${(HOWTO_VIDEOS[o.e.id]||CLIPS.has(o.e.id))?' · video':''}</div></div><button class="link sm" data-act="howto" data-v="${o.e.id}">▶ How to</button></div>`).join('')}</div>`:'<div class="empty">No other exercises for this muscle fit your gear. Add equipment to unlock more.</div>'}`}
+ ${opts.length?`<button class="btn pri full" data-act="drand" style="margin-bottom:10px">🎲 Surprise me</button><div class="card list">${opts.map(o=>`<div class="it" data-act="dpick" data-v="${o.e.id}"><div class="grow"><div class="nm">${esc(o.e.name)}</div><div class="sm mut">${isStretch(o.e)?esc(gLbl(o.e.m)):esc(o.e.eq)} · ${exKindLbl(o.e)}${(HOWTO_VIDEOS[o.e.id]||CLIPS.has(o.e.id))?' · video':''}</div></div><button class="link sm" data-act="howto" data-v="${o.e.id}">▶ How to</button></div>`).join('')}</div>`:'<div class="empty">No other exercises for this muscle fit your gear. Add equipment to unlock more.</div>'}`}
 function swapTo(i,exId){const d=S.home.draft;const old=d.items[i];const ex=exById(exId);d.items[i]=Object.assign(prescribe(ex,d.goal||S.home.goal),{g:old.g||ex.m});save()}
 function saveWorkoutSheet(){const d=S.home.draft;return sheetHd('Save workout')+`<label class="f"><span>Name</span><input type="text" id="svname" data-in="svname" value="${esc(d?d.name:'')}"></label><div class="sm mut" style="margin-bottom:10px">Saved workouts show up on the Workout and Plans tabs with a one-tap Start.</div><button class="btn pri full" data-act="dsavego">Save workout</button>`}
 function savedList(max){const sv=S.train.programs.filter(p=>p.builder);if(!sv.length)return'';
- return`<div class="card"><h2>⭐ Saved workouts</h2><div class="list">${sv.slice(0,max||99).map(p=>{const it=p.days[0].items;return`<div class="it" style="cursor:default"><div class="grow"><div class="nm">${esc(p.name)}</div><div class="sm mut">${it.length} exercises · ~${itemMinutes(it)} min${p.gear?' · '+esc(p.gear):''}</div></div><button class="btn sm pri" data-act="startprog" data-v="${p.id}">▶ Start</button><button class="btn sm" data-act="editprog" data-v="${p.id}">Edit</button></div>`}).join('')}</div>${max&&sv.length>max?`<button class="link" data-act="tab" data-v="plans">See all ${sv.length} saved workouts</button>`:''}</div>`}
+ return`<div class="card"><h2>⭐ Saved workouts</h2><div class="list">${sv.slice(0,max||99).map(p=>{const it=p.days[0].items;return`<div class="it" style="cursor:default;flex-wrap:wrap"><div class="grow"><div class="nm">${esc(p.name)}</div><div class="sm mut">${it.length} exercises · ~${itemMinutes(it)} min${p.gear?' · '+esc(p.gear):''}</div></div><button class="btn sm pri" data-act="startprog" data-v="${p.id}">▶ Start</button><button class="btn sm" data-act="editprog" data-v="${p.id}">Edit</button><div class="savedact" style="width:100%"><button class="link sm" data-act="openprog" data-v="${p.id}">Open in builder</button><button class="link sm" data-act="renameprog" data-v="${p.id}">Rename</button><button class="link sm bad" data-act="delprog" data-v="${p.id}">Delete</button></div></div>`}).join('')}</div>${max&&sv.length>max?`<button class="link" data-act="tab" data-v="plans">See all ${sv.length} saved workouts</button>`:''}</div>`}
 
 // ===== Events
 const num=v=>v===''||v==null||isNaN(+v)?null:+v;
@@ -1443,6 +1596,14 @@ const ACTIONS={
  drm:el=>{const d=S.home.draft;d.items.splice(+el.dataset.i,1);if(!d.items.length)S.home.draft=null;save();render()},
  dadd:()=>{EXP={mode:'draft'};U.exQ='';U.exM='';U.exEq='';U.exHome=true;openSheet(exPickerSheet)},
  dsave:()=>{if(!S.home.draft)return;openSheet(saveWorkoutSheet)},
+ openprog:el=>{const p=S.train.programs.find(x=>x.id===el.dataset.v);if(!p)return;if(S.home.draft&&!confirm('Replace the workout you are building with “'+p.name+'”?'))return;
+  S.home.draft={name:p.name,items:JSON.parse(JSON.stringify(p.days[0].items)).map(i=>Object.assign(i,{g:exById(i.exId).m})),notes:[],goal:S.home.goal};save();U.tab='workout';SHEETS=[];renderSheets();window.scrollTo(0,0);render();toast('Opened “'+p.name+'” in the builder')},
+ renameprog:el=>{const p=S.train.programs.find(x=>x.id===el.dataset.v);if(!p)return;const nm=(prompt('Rename workout',p.name)||'').trim();if(!nm||nm===p.name)return;p.name=nm;if(p.days.length===1&&p.builder)p.days[0].name=nm;save();render();toast('Renamed to “'+nm+'”')},
+ delprog:el=>{const p=S.train.programs.find(x=>x.id===el.dataset.v);if(!p)return;if(!confirm('Delete “'+p.name+'”? Your workout history stays.'))return;S.train.programs=S.train.programs.filter(x=>x.id!==p.id);if(S.train.activeProg===p.id)S.train.activeProg=S.train.programs[0]?S.train.programs[0].id:null;save();render();toast('Deleted “'+p.name+'”')},
+ savelive:()=>{const A=S.train.active;if(!A||!A.exs.length)return toast('Add an exercise first');const nm=(prompt('Name this workout',A.name)||'').trim();if(!nm)return;
+  const items=A.exs.map(e=>({exId:e.exId,sets:Math.max(1,e.sets.filter(s=>!s.warm).length),repMin:e.repMin,repMax:e.repMax,rest:e.rest}));
+  S.train.programs.push({id:'p-'+uid(),name:nm,builder:true,gear:S.home.equip.length?S.home.equip.map(k=>HOME_EQ_NAME[k]||k).join(', '):'Bodyweight',days:[{name:nm,items}]});save();toast('Saved “'+nm+'” to Saved workouts')},
+ mirrorrestore:()=>{idbGet('state').then(raw=>{const m=raw&&JSON.parse(raw);if(!m||!m.state)return toast('No backup copy found');const c=stateCounts(m.state);if(!confirm('Replace what is on screen with the backup copy ('+c.saved+' saved workouts, '+c.logged+' workouts logged)?'))return;restoreFromMirror(m,true);toast('Restored from the device backup copy',3500)}).catch(()=>toast('Backup copy unavailable'))},
  dsavego:()=>{const d=S.home.draft;if(!d)return;const nm=(($('#svname')||{}).value||d.name).trim()||d.name;
   const p={id:'p-'+uid(),name:nm,builder:true,gear:S.home.equip.length?S.home.equip.map(k=>HOME_EQ_NAME[k]||k).join(', '):'Bodyweight',days:[{name:nm,items:JSON.parse(JSON.stringify(d.items))}]};
   S.train.programs.push(p);save();closeSheet();render();toast('Saved “'+nm+'”')},
@@ -1453,7 +1614,7 @@ const ACTIONS={
  exhome:()=>{U.exHome=!U.exHome;SHEETS.length?renderSheets():render()},
  sugstart:el=>{if(startSuggested(el.dataset.v,+el.dataset.d)){SHEETS=[];renderSheets();U.tab='workout';window.scrollTo(0,0);render();toast('Workout started: '+S.train.active.name)}},
  // settings
- export:()=>{const b=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='home-lift-backup-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast('Backup downloaded')},
+ export:()=>{const b=new Blob([JSON.stringify(Object.assign({_meta:{app:'Home Lift',version:'v51',exportedAt:new Date().toISOString(),includes:['profile','saved workouts','custom exercises','history and logs','in-progress workout','settings']}},S),null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='home-lift-backup-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);toast('Backup downloaded')},
  import:()=>$('#importf').click(),
  reset:()=>{if(!confirm('Erase ALL data on this device? Export a backup first if unsure.'))return;S=defState();save();SHEETS=[];renderSheets();render()},
  close:()=>closeSheet(),
@@ -1467,9 +1628,11 @@ const ACTIONS={
  setdone:el=>{const e=S.train.active.exs[+el.dataset.e],s=e.sets[+el.dataset.s];
   const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(x){}};
   if(s.done){s.done=false;save();render();buzz(10);return}
-  const sg=suggestNext(e.exId,e.repMin,e.repMax,e.nSets);if(s.r==null&&!s.warm)s.r=sg.reps;if(s.w==null)s.w=s.warm?0:(sg.w!=null?sg.w:0);
+  const sg=suggestNext(e.exId,e.repMin,e.repMax,e.nSets);if(s.r==null&&!s.warm)s.r=sg.reps;if(s.w==null&&!s.hold)s.w=s.warm?0:(sg.w!=null?sg.w:0);
   if(!(s.r>0))return toast('Enter reps first');s.done=true;save();render();buzz(16);startRest(s.warm?60:e.rest)},
- addset:el=>{const e=S.train.active.exs[+el.dataset.e];const last=e.sets.filter(s=>!s.warm).pop();e.sets.push({w:last?last.w:null,r:null,rir:'',warm:false,done:false});save();render()},
+ addset:el=>{const e=S.train.active.exs[+el.dataset.e];const last=e.sets.filter(s=>!s.warm).pop();e.sets.push(Object.assign({w:last?last.w:null,r:null,rir:'',warm:false,done:false},isStretch(exById(e.exId))?{hold:true,w:null}:{}));save();render()},
+ hold:el=>{const A=S.train.active;if(!A)return;const e=+el.dataset.e,si=+el.dataset.s,ex=A.exs[e],s=ex&&ex.sets[si];if(!s)return;if(s.done)return toast('Already checked off. Tap the check to undo first.');
+  const secs=Math.max(5,Math.round(num(s.r)>0?+s.r:ex.repMin));S.train.rest={end:Date.now()+secs*1000,total:secs,hold:{e,s:si}};restAlerted=false;save();updateRest();toast('Hold '+secs+' s. Breathe slowly.')},
  rmset:el=>{S.train.active.exs[+el.dataset.e].sets.pop();save();render()},
  rmex:el=>{if(!confirm('Remove this exercise from the workout?'))return;S.train.active.exs.splice(+el.dataset.e,1);save();render()},
  warmups:el=>{const e=S.train.active.exs[+el.dataset.e];const ex=exById(e.exId);if(e.sets.some(s=>s.warm))return toast('Warm-ups already added');
@@ -1533,12 +1696,13 @@ function onInput(ev){const el=ev.target;const k=el.dataset.in;if(!k)return;const
  }}
 document.addEventListener('input',ev=>{if(ev.target.tagName!=='SELECT')onInput(ev)});
 document.addEventListener('change',ev=>{if(ev.target.id==='importf'){const f=ev.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const d=JSON.parse(rd.result);if(!d||!d.v||!d.train||!Array.isArray(d.train.sessions))throw new Error('not a backup file');
-  if(!confirm('Replace all current data with this backup?'))return;S=migrate(d);save();SHEETS=[];renderSheets();toast('Backup restored');render()}catch(e){toast('Import failed: '+e.message)}};rd.readAsText(f);ev.target.value='';return}
+  if(!confirm('Replace all current data with this backup?'))return;S=migrate(d);save();SHEETS=[];renderSheets();const c=stateCounts(S);toast('Backup restored: '+c.saved+' saved workouts, '+c.logged+' workouts logged'+(c.profile?', profile':''),3500);render()}catch(e){toast('Import failed: '+e.message)}};rd.readAsText(f);ev.target.value='';return}
  if(ev.target.tagName==='SELECT')onInput(ev);
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener&&matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
-window.MT={get S(){return S},set S(v){S=v},MUSCLES,EQUIP,CLIPS,APPROX,clipUrl,save,render,suggestNext,warmups,SUGGESTED,HOWTO,HOWTO_VIDEOS,howtoFor,sugById,dayMinutes,e1rm,weeklyMuscleSets,EXERCISES,U,dkey,addDays,today,HOME_EQ,GROUPS,PRESETS,homeFits,homeReq,homeCount,FLAT_ALTS,remapInclinedState,genWorkout,prescribe,famOf,migrate,exById,settingsIsDirty,commitSettingsDraft};
-render();
+window.MT={get S(){return S},set S(v){S=v},MUSCLES,EQUIP,CLIPS,APPROX,clipUrl,save,render,suggestNext,warmups,SUGGESTED,HOWTO,HOWTO_VIDEOS,howtoFor,sugById,dayMinutes,e1rm,weeklyMuscleSets,EXERCISES,U,dkey,addDays,today,HOME_EQ,GROUPS,PRESETS,homeFits,homeReq,homeCount,FLAT_ALTS,remapInclinedState,genWorkout,prescribe,famOf,migrate,exById,settingsIsDirty,commitSettingsDraft,stateCounts,isPristine,flushMirror,idbGet,initDurable,STRETCH_SIDE,STRETCH_HOLD,isStretch,GROUP_LBL,gLbl,STRETCH_GROUPS,get MIRROR_READY(){return MIRROR_READY},get PERSIST_STATE(){return PERSIST_STATE}};
+render();initDurable();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){save();flushMirror()}});addEventListener('pagehide',()=>{save();flushMirror()});
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
  const had=!!navigator.serviceWorker.controller;let reloaded=false;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloaded){reloaded=true;location.reload()}});// a new version took over: load it once
