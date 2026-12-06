@@ -68,6 +68,9 @@ label.f>span{display:block;font-size:12.5px;color:var(--mut);margin-bottom:4px;f
 .sheet{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:14px 14px calc(18px + env(safe-area-inset-bottom))}
 .sheet .hd{display:flex;align-items:center;gap:8px;margin-bottom:12px;position:sticky;top:-14px;background:var(--bg);padding:6px 0;z-index:2}
 .sheet .hd h3{flex:1;margin:0;font-size:17px}
+.sheet .hd .btn{padding:8px 16px;min-width:84px;flex:0 0 auto}
+.sheet .hd .btn.saved,.btn.saved{opacity:1}
+#profilestatus{margin-top:8px;font-weight:700;min-height:1.2em}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:90;font-weight:600;font-size:14px;max-width:90%;text-align:center}
 .stat{background:var(--card2);border-radius:10px;padding:8px;text-align:center}
 .stat b{display:block;font-size:17px}
@@ -1099,7 +1102,7 @@ const U={tab:'workout',exQ:'',exM:'',exEq:'',exHome:false,progEx:null,volOff:0,h
 let SHEETS=[];
 function toast(m,ms=2200){document.querySelectorAll('.toast').forEach(x=>x.remove());const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),ms)}
 function openSheet(fn){SHEETS.push(fn);renderSheets()}
-function closeSheet(){SHEETS.pop();renderSheets()}
+function closeSheet(){if(typeof confirmLeaveSettings==='function'&&!confirmLeaveSettings(false))return;SHEETS.pop();renderSheets()}
 function renderSheets(){const c=$('#sheets');const keep=c.querySelector('.sheet');const st=keep?keep.scrollTop:0;
  c.innerHTML=SHEETS.map((f,i)=>`<div class="sheet-bg" data-bg="${i}" style="z-index:${50+i}"><div class="sheet">${f()}</div></div>`).join('');
  const top=c.querySelectorAll('.sheet');if(top.length&&keep)top[top.length-1].scrollTop=st}
@@ -1136,9 +1139,27 @@ function render(){applyTheme();const app=$('#app');
  const V={workout:vWorkout,plans:vPrograms,exercises:vExercises,history:vHistory,progress:vProgress};
  app.innerHTML=V[U.tab]();updateRest()}
 
-function dbCustomDisplay(){const raw=String((S.dbs&&S.dbs.custom)||'').trim();if(!raw||isLb())return raw;return raw.split(/[,;\s]+/).filter(Boolean).map(x=>{const lb=+x;return isNaN(lb)?x:dispW(lb/2.2046226)}).join(', ')}
-function settingsSheet(){const L=S.lifter||defLifter();const wDisp=L.weightKg!=null?dispW(L.weightKg):'';
- return sheetHd('Settings')+`<div class="card"><h2>Profile</h2><div class="sm mut" style="margin:-4px 0 8px">Used for starting-weight suggestions. Stored only on this device and included in backups.</div>
+let SETTINGS_DRAFT=null,SETTINGS_FLASH=false,SETTINGS_FLASH_T=0;
+function cloneSettingsForm(){return{lifter:Object.assign(defLifter(),S.lifter||{}),dbs:Object.assign(defDbs(),S.dbs||{})}}
+function settingsForm(){return SETTINGS_DRAFT||cloneSettingsForm()}
+function touchSettingsDraft(){if(!SETTINGS_DRAFT)SETTINGS_DRAFT=cloneSettingsForm();SETTINGS_FLASH=false;return SETTINGS_DRAFT}
+function settingsIsDirty(){if(!SETTINGS_DRAFT)return false;const L=SETTINGS_DRAFT.lifter,R=Object.assign(defLifter(),S.lifter||{}),D=SETTINGS_DRAFT.dbs,B=Object.assign(defDbs(),S.dbs||{});
+ const sameW=(L.weightKg==null&&R.weightKg==null)||(L.weightKg!=null&&R.weightKg!=null&&Math.abs(L.weightKg-R.weightKg)<1e-6);
+ return (L.age||null)!==(R.age||null)||(L.sex||'')!==(R.sex||'')||(L.exp||'')!==(R.exp||'')||!sameW||D.kind!==B.kind||String(D.custom||'')!==String(B.custom||'')}
+function confirmLeaveSettings(all){const open=all?SHEETS.includes(settingsSheet):(SHEETS.length&&SHEETS[SHEETS.length-1]===settingsSheet);
+ if(!open)return true;if(settingsIsDirty()&&!confirm('You have unsaved profile changes. Discard them?'))return false;SETTINGS_DRAFT=null;SETTINGS_FLASH=false;return true}
+function profileSaveClass(){const dirty=settingsIsDirty(),flash=SETTINGS_FLASH;return (dirty||flash?'pri':'')+(flash?' saved':'')}
+function profileSaveDis(){return settingsIsDirty()?'':'disabled'}
+function profileSaveLabel(full){return SETTINGS_FLASH?'Saved':(full?'Save profile':'Save')}
+function profileStatusText(){return SETTINGS_FLASH?'Saved':(settingsIsDirty()?'Unsaved changes':'No changes to save')}
+function syncProfileSaveUi(){const dirty=settingsIsDirty(),flash=SETTINGS_FLASH;
+ document.querySelectorAll('[data-act=liftersave]').forEach(b=>{b.disabled=!dirty&&!flash;b.textContent=profileSaveLabel(b.classList.contains('full'));b.classList.toggle('pri',dirty||flash);b.classList.toggle('saved',flash)});
+ const st=document.getElementById('profilestatus');if(st)st.textContent=profileStatusText()}
+function commitSettingsDraft(){if(!settingsIsDirty())return false;const d=SETTINGS_DRAFT;S.lifter=Object.assign(defLifter(),d.lifter);S.dbs=Object.assign(defDbs(),d.dbs);if(hasLifter())S.lifterHint=true;save();SETTINGS_DRAFT=cloneSettingsForm();SETTINGS_FLASH=true;clearTimeout(SETTINGS_FLASH_T);SETTINGS_FLASH_T=setTimeout(()=>{SETTINGS_FLASH=false;syncProfileSaveUi()},1800);return true}
+
+function dbCustomDisplay(raw){raw=String(raw!=null?raw:((S.dbs&&S.dbs.custom)||'')).trim();if(!raw||isLb())return raw;return raw.split(/[,;\s]+/).filter(Boolean).map(x=>{const lb=+x;return isNaN(lb)?x:dispW(lb/2.2046226)}).join(', ')}
+function settingsSheet(){const F=settingsForm();const L=F.lifter||defLifter();const D=F.dbs||defDbs();const wDisp=L.weightKg!=null?dispW(L.weightKg):'';
+ return sheetHd('Settings',`<button class="btn ${profileSaveClass()}" data-act="liftersave" ${profileSaveDis()}>${profileSaveLabel()}</button>`)+`<div class="card"><h2>Profile</h2><div class="sm mut" style="margin:-4px 0 8px">Used for starting-weight suggestions. Stored only on this device and included in backups.</div>
  <div class="grid2">
   <label class="f"><span>Age</span><input type="number" inputmode="numeric" min="10" max="100" data-in="lifter" data-k="age" value="${L.age||''}" placeholder="32"></label>
   <label class="f"><span>Bodyweight (${wu()})</span><input type="number" inputmode="decimal" step="any" data-in="lifter" data-k="weight" value="${wDisp}" placeholder="${isLb()?'180':'80'}"></label>
@@ -1147,10 +1168,12 @@ function settingsSheet(){const L=S.lifter||defLifter();const wDisp=L.weightKg!=n
  <div class="seg">${[['male','Male'],['female','Female']].map(([v,l])=>`<button data-act="liftersex" data-v="${v}" class="${L.sex===v?'on':''}">${l}</button>`).join('')}</div>
  <div class="sm mut" style="margin:12px 0 4px;font-weight:600">Experience (optional)</div>
  <div class="seg">${[['','—'],['beginner','Beginner'],['intermediate','Intermediate'],['advanced','Advanced']].map(([v,l])=>`<button data-act="lifterexp" data-v="${v}" class="${(L.exp||'')===v?'on':''}">${l}</button>`).join('')}</div>
+ <button class="btn full ${profileSaveClass()}" data-act="liftersave" ${profileSaveDis()} style="margin-top:14px">${profileSaveLabel(true)}</button>
+ <div id="profilestatus" class="sm">${profileStatusText()}</div>
  </div>
   <div class="card"><h2>My dumbbells</h2><div class="sm mut" style="margin:-4px 0 8px">Suggestions snap down to a weight you actually have.</div>
- ${[['selecttech552','Bowflex SelectTech 552','5, 7.5, 10, 12.5, 15, 17.5, 20, 22.5, 25, 30, 35, 40, 45, 50, 52.5 and 55 lb'],['step5','5 lb steps','5, 10, 15, 20… with no cap'],['custom','Custom list','Type the weights you own']].map(([v,t,d])=>`<button class="opt${(S.dbs||defDbs()).kind===v?' on':''}" data-act="dbskind" data-v="${v}"><b>${t}</b><small>${d}</small></button>`).join('')}
- ${(S.dbs||defDbs()).kind==='custom'?`<label class="f" style="margin-top:8px"><span>Weights in ${wu()}, comma-separated</span><input type="text" data-in="dbscustom" value="${esc(dbCustomDisplay())}" placeholder="${isLb()?'5, 10, 12.5, 20, 25':'2, 4, 6, 8, 10'}"></label>`:(S.dbs&&S.dbs.kind==='step5'?'<div class="sm mut">Increments of 5 lb (or 2 kg when you use kilograms).</div>':'<div class="sm mut">Dials: 5, 7.5, 10, 12.5, 15, 17.5, 20, 22.5, 25, 30, 35, 40, 45, 50, 52.5, 55 lb</div>')}
+ ${[['selecttech552','Bowflex SelectTech 552','5, 7.5, 10, 12.5, 15, 17.5, 20, 22.5, 25, 30, 35, 40, 45, 50, 52.5 and 55 lb'],['step5','5 lb steps','5, 10, 15, 20… with no cap'],['custom','Custom list','Type the weights you own']].map(([v,t,d])=>`<button class="opt${D.kind===v?' on':''}" data-act="dbskind" data-v="${v}"><b>${t}</b><small>${d}</small></button>`).join('')}
+ ${D.kind==='custom'?`<label class="f" style="margin-top:8px"><span>Weights in ${wu()}, comma-separated</span><input type="text" data-in="dbscustom" value="${esc(dbCustomDisplay(D.custom))}" placeholder="${isLb()?'5, 10, 12.5, 20, 25':'2, 4, 6, 8, 10'}"></label>`:(D.kind==='step5'?'<div class="sm mut">Increments of 5 lb (or 2 kg when you use kilograms).</div>':'<div class="sm mut">Dials: 5, 7.5, 10, 12.5, 15, 17.5, 20, 22.5, 25, 30, 35, 40, 45, 50, 52.5, 55 lb</div>')}
  </div>
 <div class="card"><h2>Units</h2><div class="seg"><button data-act="units" data-v="lb" class="${isLb()?'on':''}">lb</button><button data-act="units" data-v="kg" class="${!isLb()?'on':''}">kg</button></div>
  <h2 style="margin-top:14px">Appearance</h2><div class="seg">${['dark','light'].map(t=>`<button data-act="theme" data-v="${t}" class="${S.theme===t?'on':''}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div></div>
@@ -1158,7 +1181,7 @@ function settingsSheet(){const L=S.lifter||defLifter();const wDisp=L.weightKg!=n
  <div class="sm mut" style="margin-top:4px">Change it any time on the Workout tab. It is remembered for next time.</div><button class="btn full" style="margin-top:8px" data-act="cleargear">Reset gear to bodyweight only</button></div>
  <div class="card"><h2>Backup</h2><div class="row"><button class="btn grow" data-act="export">⬇ Export JSON</button><button class="btn grow" data-act="import">⬆ Import JSON</button></div><input type="file" id="importf" accept="application/json,.json" style="display:none">
  <div class="sm mut" style="margin-top:6px">Workouts live only in this browser (localStorage). Export regularly to keep a backup. Old Macro &amp; Lift backups still import; their nutrition data is ignored.</div><button class="btn bad full" style="margin-top:10px" data-act="reset">Erase all data</button></div>
- <div class="sm mut c">${APP_NAME} · v49 · all demo videos included</div>`}
+ <div class="sm mut c">${APP_NAME} · v50 · all demo videos included</div>`}
 
 // ===== Training views
 const fmtDur=ms=>{const m=Math.floor(ms/60000);return m>=60?Math.floor(m/60)+'h '+(m%60)+'m':m+' min'};
@@ -1402,8 +1425,8 @@ function savedList(max){const sv=S.train.programs.filter(p=>p.builder);if(!sv.le
 const num=v=>v===''||v==null||isNaN(+v)?null:+v;
 const toggle=(arr,v)=>arr.includes(v)?arr.filter(x=>x!==v):arr.concat(v);
 const ACTIONS={
- tab:el=>{U.tab=el.dataset.v;if(U.tab==='exercises'){U.exQ='';U.exM='';U.exEq='';U.exHome=false}SHEETS=[];renderSheets();window.scrollTo(0,0);render()},
- settings:()=>openSheet(settingsSheet),
+ tab:el=>{if(typeof confirmLeaveSettings==='function'&&!confirmLeaveSettings(true))return;U.tab=el.dataset.v;if(U.tab==='exercises'){U.exQ='';U.exM='';U.exEq='';U.exHome=false}SHEETS=[];renderSheets();window.scrollTo(0,0);render()},
+ settings:()=>{SETTINGS_DRAFT=null;SETTINGS_FLASH=false;openSheet(settingsSheet)},
  nop:()=>{},
  // builder
  bmus:el=>{const g=el.dataset.v;const H=S.home;if(!H.muscles.includes(g)&&!homeCount(g,H.equip)){return toast('No '+gLbl(g).toLowerCase()+' exercises fit your gear yet. Add equipment below.',3000)}H.muscles=toggle(H.muscles,g);save();render()},
@@ -1483,12 +1506,13 @@ const ACTIONS={
  sugsave:el=>{const r=saveSuggested(el.dataset.v);toast(r.existed?r.prog.name+' is now your active program':'Saved “'+r.prog.name+'” to My programs');renderSheets();render()},
  howto:el=>openHowto(el.dataset.v),
  coachvid:el=>{const id=el.dataset.v;U.aclip=U.aclip||{};U.aclip[id]=!U.aclip[id];renderSheets()},
- liftersex:el=>{S.lifter=S.lifter||defLifter();S.lifter.sex=el.dataset.v;if(hasLifter())S.lifterHint=true;save();renderSheets()},
- lifterexp:el=>{S.lifter=S.lifter||defLifter();S.lifter.exp=el.dataset.v;save();renderSheets()},
+ liftersex:el=>{touchSettingsDraft().lifter.sex=el.dataset.v;renderSheets()},
+ lifterexp:el=>{touchSettingsDraft().lifter.exp=el.dataset.v;renderSheets()},
  lifterskip:()=>{S.lifterHint=true;save();render()},
  fillw:el=>{const e=S.train.active&&S.train.active.exs[+el.dataset.e];if(!e)return;const w=num(el.dataset.w)==null?null:u2kg(+el.dataset.w);const r=num(el.dataset.r);
   e.sets.forEach(s=>{if(s.warm||s.done)return;if(s.w==null&&w!=null)s.w=w;if(s.r==null&&r!=null)s.r=r});save();render()},
- dbskind:el=>{S.dbs=S.dbs||defDbs();S.dbs.kind=el.dataset.v;save();renderSheets()}
+ dbskind:el=>{touchSettingsDraft().dbs.kind=el.dataset.v;renderSheets()},
+ liftersave:()=>{if(commitSettingsDraft()){renderSheets();toast('Saved')}}
 };
 
 
@@ -1504,8 +1528,8 @@ function onInput(ev){const el=ev.target;const k=el.dataset.in;if(!k)return;const
   case 'pbit':PB.days[+el.dataset.d].items[+el.dataset.i][el.dataset.k]=+v;break;
   case 'cx':CX[el.dataset.k]=v;break;
   case 'svname':break;
-  case 'lifter':{S.lifter=S.lifter||defLifter();const kk=el.dataset.k;if(kk==='age')S.lifter.age=num(v)==null?null:Math.round(+v);else if(kk==='weight')S.lifter.weightKg=num(v)==null?null:u2kg(+v);if(hasLifter())S.lifterHint=true;save();break}
-  case 'dbscustom':{S.dbs=S.dbs||defDbs();const parts=String(v||'').split(/[,;\s]+/).map(Number).filter(x=>x>0);S.dbs.custom=parts.map(x=>isLb()?x:x*2.2046226).map(x=>Math.round(x*4)/4).join(', ');save();break}
+  case 'lifter':{const d=touchSettingsDraft();const kk=el.dataset.k;if(kk==='age')d.lifter.age=num(v)==null?null:Math.round(+v);else if(kk==='weight')d.lifter.weightKg=num(v)==null?null:u2kg(+v);syncProfileSaveUi();break}
+  case 'dbscustom':{const d=touchSettingsDraft();const parts=String(v||'').split(/[,;\s]+/).map(Number).filter(x=>x>0);d.dbs.custom=parts.map(x=>isLb()?x:x*2.2046226).map(x=>Math.round(x*4)/4).join(', ');syncProfileSaveUi();break}
  }}
 document.addEventListener('input',ev=>{if(ev.target.tagName!=='SELECT')onInput(ev)});
 document.addEventListener('change',ev=>{if(ev.target.id==='importf'){const f=ev.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const d=JSON.parse(rd.result);if(!d||!d.v||!d.train||!Array.isArray(d.train.sessions))throw new Error('not a backup file');
@@ -1513,7 +1537,7 @@ document.addEventListener('change',ev=>{if(ev.target.id==='importf'){const f=ev.
  if(ev.target.tagName==='SELECT')onInput(ev);
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener&&matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
-window.MT={get S(){return S},set S(v){S=v},MUSCLES,EQUIP,CLIPS,APPROX,clipUrl,save,render,suggestNext,warmups,SUGGESTED,HOWTO,HOWTO_VIDEOS,howtoFor,sugById,dayMinutes,e1rm,weeklyMuscleSets,EXERCISES,U,dkey,addDays,today,HOME_EQ,GROUPS,PRESETS,homeFits,homeReq,homeCount,FLAT_ALTS,remapInclinedState,genWorkout,prescribe,famOf,migrate,exById};
+window.MT={get S(){return S},set S(v){S=v},MUSCLES,EQUIP,CLIPS,APPROX,clipUrl,save,render,suggestNext,warmups,SUGGESTED,HOWTO,HOWTO_VIDEOS,howtoFor,sugById,dayMinutes,e1rm,weeklyMuscleSets,EXERCISES,U,dkey,addDays,today,HOME_EQ,GROUPS,PRESETS,homeFits,homeReq,homeCount,FLAT_ALTS,remapInclinedState,genWorkout,prescribe,famOf,migrate,exById,settingsIsDirty,commitSettingsDraft};
 render();
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
  const had=!!navigator.serviceWorker.controller;let reloaded=false;
